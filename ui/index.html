@@ -67,6 +67,15 @@ h2 { font: 600 13px var(--head); text-transform: uppercase; letter-spacing: 1.6p
 .ip-box > input { overflow: hidden; }
 .ip-box.open { grid-template-rows: 1fr; opacity: 1; margin-top: 10px; }
 .ip-box:not(.open) > input { padding-top: 0; padding-bottom: 0; border-width: 0; }
+.cmg-hero { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.cmg-hero .net-head { margin: 0; flex: 1; min-width: 0; }
+.cmg-hero .net-head .ic { flex: 0 0 44px; }
+.cmg-hero.on { border-color: var(--accent); box-shadow: 0 0 22px rgba(47,140,255,0.18); }
+.cmg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.cmg-serial { display: flex; gap: 8px; align-items: center; }
+.cmg-serial code { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 9px; background: #0b0f19; border: 1px solid var(--line-strong); font: 600 14px Consolas, monospace; letter-spacing: 1px; user-select: text; }
+.cmg-warn { margin: 0 0 16px; padding: 11px 14px; border-radius: var(--radius); border: 1px solid rgba(255,181,71,0.4); background: rgba(255,181,71,0.08); color: #ffd595; font-size: 12.5px; }
+.cmg-warn[hidden] { display: none; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 18px 8px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 40px; padding: 4px 0 10px; }
@@ -93,6 +102,7 @@ select option { background: #0b0f19; }
 .seg { display: inline-flex; background: rgba(10,14,24,0.8); border: 1px solid var(--line-strong); border-radius: 9px; padding: 3px; gap: 2px; }
 .seg button { border: 0; background: transparent; padding: 6px 13px; border-radius: 6px; color: var(--muted); cursor: pointer; }
 .seg button.on { background: var(--accent); color: #fff; }
+.seg button[hidden] { display: none; }
 .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
 .tabs button { border: 1px solid var(--line); background: transparent; color: var(--muted); padding: 8px 16px; border-radius: 8px; cursor: pointer; }
 .tabs button.on { color: #fff; border-color: var(--accent); background: rgba(47,140,255,0.13); }
@@ -112,6 +122,7 @@ select option { background: #0b0f19; }
 .status-bar { position: absolute; top: 22px; right: 26px; display: flex; gap: 8px; z-index: 2; }   /* above .play-wrap (full page): the card server chip is clickable */
 .chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 20px; background: rgba(10,14,24,0.72); border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); backdrop-filter: blur(8px); }
 .chip i { width: 8px; height: 8px; border-radius: 50%; background: #48526a; }
+.chip[hidden] { display: none; }
 .chip.on { color: var(--text); } .chip.on i { background: var(--green); box-shadow: 0 0 8px var(--green); }
 .chip.warn i { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
 .chip.bad i { background: var(--red); box-shadow: 0 0 8px var(--red); }
@@ -183,6 +194,9 @@ select option { background: #0b0f19; }
 .onoff button.on { background: var(--accent); color: #fff; box-shadow: 0 0 12px var(--accent-glow); }
 .opt input[type=text], .opt input[type=password], .opt select { width: 100%; min-width: 0; height: 38px; background: rgba(5,7,12,0.6); border-color: var(--line); }
 .opt .acts { display: flex; gap: 8px; justify-content: flex-end; }
+.rng { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 10px; background: rgba(5,7,12,0.6); border: 1px solid var(--line); border-radius: 7px; }
+.rng input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; }
+.rng .num { width: 32px; text-align: right; font: 600 14px var(--head); }
 .opt .acts .btn { flex: 1; }
 .info { align-self: start; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-top: 2px; max-height: calc(100% - 18px); overflow-y: auto; }
 .info .k { font: 600 11px var(--head); letter-spacing: 2px; text-transform: uppercase; color: var(--accent-hi); }
@@ -294,6 +308,12 @@ body.pad .pad-hint { display: block; }
 .sp-note { color: var(--dim); font-size: 12px; margin: 14px 0 0; line-height: 1.45; }
 .sp-warn { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; border: 1px solid rgba(255,181,71,0.4); background: rgba(255,181,71,0.08); color: #ffd9a0; }
 .sp-warn[hidden] { display: none; }
+.sp-online { border-color: rgba(47,140,255,0.45); background: rgba(47,140,255,0.09); color: var(--text); }
+.sp-serial { display: flex; align-items: center; gap: 8px; }
+.sp-serial .pre { color: var(--dim); font: 600 13px Consolas, monospace; letter-spacing: .5px; }
+.sp-card .sp-serial input { flex: 1; font: 600 14px Consolas, monospace; letter-spacing: 1px; }
+.sp-card .sp-serial input:disabled { opacity: .75; }
+.sp-dup { color: var(--amber); font-size: 12px; margin-top: 5px; }
 .sp-warn .btn { margin-left: auto; }
 @media (max-width: 980px) { .sp-top { grid-template-columns: 1fr; } }
 
@@ -389,6 +409,7 @@ body.pad .pad-hint { display: block; }
       <div class="brand"><div class="em"><!--LOGO--></div><span>EX<i>VS</i> <b>LAUNCHER</b></span></div>
       <div class="status-bar">
         <span class="chip" id="chip-game"><i></i>Game</span>
+        <span class="chip on link" id="chip-cmg" hidden title="Online mode is on: matches come from the card server"><i></i>Online</span>
         <span class="chip" id="chip-n2n"><i></i>N2N</span>
         <span class="chip link" id="chip-server"><i></i>Card server</span>
       </div>
@@ -402,6 +423,7 @@ body.pad .pad-hint { display: block; }
             <button data-mode="client" class="on">Client</button>
             <button data-mode="lm">Live Monitor</button>
             <button data-mode="both">Client + LM</button>
+            <button data-mode="solo" hidden title="Client + Live Monitor on this PC only: offline, no VPN or network adapter needed">Solo</button>
           </div>
         </div>
         <div class="quick">
@@ -427,6 +449,7 @@ body.pad .pad-hint { display: block; }
       <p class="sub">Up to 4 players on this PC: one copy of the game per player, side by side on one monitor, each with their own controller and card.</p>
       <div class="sp-warn" id="sp-left" hidden><span id="sp-left-text"></span><button class="btn" id="sp-clean">Clean up</button></div>
       <div class="sp-warn" id="sp-ov" hidden><span>Splitscreen needs the EXVS Overlay: it gives each copy of the game its own controller.</span><button class="btn primary" id="sp-ov-btn">Install overlay</button></div>
+      <div class="sp-warn sp-online" id="sp-online" hidden><span>Online mode is on (experimental here): every copy searches on its own and needs its serial allowed by the card server's admin. Players who search alone can end up on opposite teams.</span><button class="btn" id="sp-online-btn">Online page</button></div>
       <div class="sp-top">
         <div class="card" style="padding-bottom:16px">
           <div class="sp-count" id="sp-count">
@@ -496,7 +519,7 @@ body.pad .pad-hint { display: block; }
     <section class="page" id="page-online">
       <h1>Online</h1>
       <p class="sub">Play with friends over a VPN, a LAN or the N2N virtual LAN, and run the local card server for offline play.</p>
-      <div class="cats" id="online-tabs" style="margin:0 0 18px"><button data-ot="lan" class="on">VPN / LAN</button><button data-ot="n2n">N2N</button></div>
+      <div class="cats" id="online-tabs" style="margin:0 0 18px"><button data-ot="lan" class="on">VPN / LAN</button><button data-ot="n2n">N2N</button><button data-ot="cmg">Online</button></div>
       <div class="otab" data-ot="lan">
         <div class="vpn-steps">
           <div class="st"><b>1</b><div><strong>Connect your VPN</strong><span>Radmin VPN, ZeroTier, Hamachi, Tailscale… or just your LAN.</span></div></div>
@@ -544,6 +567,37 @@ body.pad .pad-hint { display: block; }
           <div class="row"><label>Runs Server.exe so you can play offline with the server set to 127.0.0.1:28080<span class="hint" id="server-path"></span></label></div>
           <div class="foot" style="margin:0 0 12px"><button class="btn danger" id="server-stop">Stop</button><button class="btn primary" id="server-start">Start</button></div>
         </div>
+      </div>
+      <div class="otab" data-ot="cmg" hidden>
+        <div class="net-card cmg-hero" id="cmg-hero">
+          <div class="net-head"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/></svg></div>
+            <div><div class="tt"><span>Online mode</span> <span class="pill off" id="cmg-pill"></span></div><div class="ds">Class Match G, Mix Match and the other online modes, without a VPN. While it's on, In-Store matches (Live Monitor) aren't available.</div></div></div>
+          <button class="btn primary big" id="cmg-toggle"></button>
+        </div>
+        <p class="cmg-warn" id="cmg-warn" hidden></p>
+        <div class="vpn-steps">
+          <div class="st"><b>1</b><div><strong>Send your serial</strong><span>The card server's admin has to allow your PC in online mode.</span></div></div>
+          <div class="st"><b>2</b><div><strong>Turn it on</strong><span>The launcher picks your internet adapter and Client + LM. Turning it off puts yours back.</span></div></div>
+          <div class="st"><b>3</b><div><strong>Press Play</strong><span>In the game: Versus › Class Match G. Everyone searches in the same mode at the same time.</span></div></div>
+        </div>
+        <div class="cmg-grid">
+          <div class="net-card">
+            <label class="fl">Your serial</label>
+            <div class="cmg-serial"><code id="cmg-serial"></code><button class="btn" id="cmg-copy">Copy</button></div>
+            <div class="ds" style="margin-top:10px">Only the admin of your card server needs it.</div>
+          </div>
+          <div class="net-card">
+            <label class="fl">Internet adapter</label>
+            <select id="cmg-iface"></select>
+            <div class="ds" style="margin-top:10px">Your Wi-Fi or Ethernet, not the VPN.</div>
+          </div>
+          <div class="net-card">
+            <label class="fl">Game port (UDP)</label>
+            <select id="cmg-port"></select>
+            <div class="ds" style="margin-top:10px">Change it only if you and another player can't connect: pick different ports.</div>
+          </div>
+        </div>
+        <p class="muted" style="margin:14px 2px 0;font-size:12.5px">Two PCs in the same house: only one of them runs the Live Monitor. Set the other one to Client on the Play page.</p>
       </div>
     </section>
 
@@ -646,7 +700,7 @@ function t(s, vars) {
   return r;
 }
 window.__i18nMissing = lang => [...I18N_SEEN].filter(k => !(window.I18N && I18N[lang] && I18N[lang][k]) && /[A-Za-z]{2}/.test(k));
-const NO_I18N = "script, style, #sp-players, #sp-preview, #sp-mon, #sp-iface, #sp-monitor, #sp-res, #sp-busy, #sp-left-text, #sp-pill, #sp-start, #sp-ov-btn, #opts, #info, #cats, #ctrl-body, #n2n-log, .iface-sel, #q-display, #q-res, #q-card, #q-server, #cr-ver, .cr-name, #ov-text, #up-text, #upd-title, #upd-ver, #upd-notes, #toast, #tr-field, #tr-grid, #tr-costs, #tr-status, #tr-pill, #tr-pick-title, #tr-lic-text, #tr-ov-text, #tr-ov-btn, svg";
+const NO_I18N = "script, style, #cmg-pill, #cmg-toggle, #cmg-warn, #cmg-serial, #cmg-iface, #cmg-port, #sp-players, #sp-preview, #sp-mon, #sp-iface, #sp-monitor, #sp-res, #sp-busy, #sp-left-text, #sp-pill, #sp-start, #sp-ov-btn, #opts, #info, #cats, #ctrl-body, #n2n-log, .iface-sel, #q-display, #q-res, #q-card, #q-server, #cr-ver, .cr-name, #ov-text, #up-text, #upd-title, #upd-ver, #upd-notes, #toast, #tr-field, #tr-grid, #tr-costs, #tr-status, #tr-pill, #tr-pick-title, #tr-lic-text, #tr-ov-text, #tr-ov-btn, svg";
 function translateStatic() {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -668,7 +722,7 @@ function setLang(code) {
   LANG = LANGS.some(l => l[0] === code) ? code : "en";
   document.documentElement.lang = LANG;
   translateStatic();
-  if (S) { renderCats(); renderOpts(); renderQuick(); renderOverlayBanner(); renderSplit(); renderTraining(); }
+  if (S) { renderCats(); renderOpts(); renderQuick(); renderOverlayBanner(); renderSplit(); renderTraining(); renderCmg(); }
 }
 
 // ================================================================ backend bridge
@@ -686,7 +740,7 @@ const mock = {
     controller: [{ Enabled: "False", Name: "Wireless Controller", ButtonA: "1", ButtonB: "4", ButtonC: "2", ButtonD: "3", ButtonAB: "6", ButtonBC: "8", ButtonAC: "7", ButtonABC: "12", Coin: "14", Card: "13", Start: "10,5", Test: "9", Service: "15", Kill: "13", TestBool: "True", ServiceBool: "False", KillBool: "False" },
       { Enabled: "False", Name: "Controller (Xbox One For Windows)", ButtonA: "1,5", ButtonB: "4", ButtonC: "2", ButtonD: "3", Coin: "14", Card: "14", Start: "10,11", Test: "9" }],
     n2n: { host: "", community: "", playerName: "Player1", virtualIp: "", dhcp: true, relay: false, noPortForwarding: false, multicast: true, iface: "N2N", conf: "" },
-    app: { mode: "client", syncMods: false, closeOnPlay: false, streamer: false, autoServer: false },
+    app: { mode: "client", syncMods: false, closeOnPlay: false, streamer: false, autoServer: false, syncReplays: true, looseReplays: false },
     programs: { lm: "", lmList: ["LiteMonitor\\LiteMonitor.exe"], lmDefault: "vsac29_Release_LM.exe", server: "", serverList: [], serverAuto: "Server-Infinite\\Server-Infinite.exe", found: { "LiteMonitor\\LiteMonitor.exe": true } },
     interfaces: ["Gundam", "Ethernet", "Wi-Fi", "N2N", "N2N-LM"], background: null,
     split: { players: 2, iface: "Ethernet", resolution: 3, monitor: 0, startLM: true, freePlay: true, monitors: [{ w: 1920, h: 1080, primary: true }, { w: 2560, h: 1440, primary: false }],
@@ -694,6 +748,8 @@ const mock = {
           { input: "keyboard", chipId: "Player1_P3", accessCode: "0000", serial: "Q7mw", monitor: 1 }, { input: "xinput:3", chipId: "Player1_P4", accessCode: "0000", serial: "fa2D", monitor: 1 }],
       pending: { ips: "", iface: "", converted: false } },
     replay: { enabled: false, overlayMin: "1.2.4" },
+    volume: { volume: -1, mute: false, overlayMin: "1.2.8" },
+    cmg: { error: "", on: false, netId: 0, iface: "Ethernet", lm: "ok" },
     steam: { installed: true, added: false, running: true, fromSteam: false, accounts: 1 },
     training: { licenseAccepted: false, installed: false, enabled: false, randomStage: false, consumeCost: true, teamCost: [0, 8000], overlayMin: "1.2.3",
       slots: [{ unit: 0, level: 0, ex: -1, team: 0, on: true }, { unit: 1001001, level: 2, ex: 0, team: 0, on: true }, { unit: -1, level: 3, ex: 1, team: 1, on: true }, { unit: 601001001, level: 4, ex: 2, team: 1, on: true }, { unit: -1, level: 3, ex: 0, team: 1, on: false }, { unit: -1, level: 3, ex: 0, team: 0, on: false }, { unit: -1, level: 3, ex: 0, team: 1, on: false }, { unit: -1, level: 3, ex: 0, team: 0, on: false }, { unit: -1, level: 3, ex: 0, team: 1, on: false }, { unit: -1, level: 3, ex: 0, team: 0, on: false }] },
@@ -722,6 +778,12 @@ async function call(name, ...args) {
     case "getStatus": return mock.status;
     case "checkUpdate": return { ok: true, available: true, current: mock.state.version, version: "1.9.1", size: 2400000,
       notes: "## What's new\n- **Automatic updates** for the launcher and the overlay.\n- Fixes.\n\nThanks for playing!" };
+    case "cmgState": return Object.assign({}, mock.state.cmg);
+    case "cmgSet": {
+      const c = mock.state.cmg; c.on = args[0];
+      if (args[0]) { mock.cmgBefore = args[1]; return { ok: true, state: Object.assign({}, c), lmExe: "LiteMonitor.exe" }; }
+      const b = mock.cmgBefore; mock.cmgBefore = null; return { ok: true, state: Object.assign({}, c), restore: b || null }; }
+    case "cmgPort": mock.state.cmg.netId = args[0]; return { ok: true, state: Object.assign({}, mock.state.cmg) };
     case "padState": { const ph = Math.floor(performance.now() / 600) % 8; return { connected: true, buttons: [ph + 1], pov: ph * 45, x: 0, y: 0 }; }
     case "splitPads": { const ph = Math.floor(performance.now() / 900) % 4; return { xinput: [0, 1, 2, 3].map(i => ({ slot: i, connected: i < 2, pressed: i === ph && i < 2 })), devices: [{ id: "hid:mock-dualsense-1", name: "DualSense Wireless Controller", label: "DualSense Wireless Controller #1", pressed: ph === 2 }, { id: "hid:mock-dualsense-2", name: "DualSense Wireless Controller", label: "DualSense Wireless Controller #2", pressed: ph === 3 }] }; }
     case "trainingNpcs": return fetch("../../ui/training_npcs.json").then(r => r.json()).catch(() => []);
@@ -799,6 +861,7 @@ function showPage(name) {
   $$(".nav button[data-page]").forEach(x => x.classList.toggle("active", x.dataset.page === name));
   $$(".page").forEach(p => p.classList.toggle("active", p.id === "page-" + name));
   if (name === "split") spWatchPads(); else spStopPads();
+  if (name === "online" || name === "split") cmgRefresh();
 }
 for (const b of $$(".nav button[data-page]")) b.onclick = () => showPage(b.dataset.page);
 for (const q of $$(".quick .q[data-goto]")) q.onclick = () => { showPage("settings"); openCat(q.dataset.goto); };
@@ -819,6 +882,18 @@ function screenPreview(side) {
 const T = (label, sub) => ({ label, sub });
 function cycle(o) { return Object.assign({ type: "cycle" }, o); }
 function toggle(o) { return Object.assign({ type: "toggle" }, o); }
+// game volume, kept in EXVSOverlay.ini and set by the overlay when the game starts
+const volPct = () => S.volume && S.volume.volume >= 0 ? S.volume.volume : 100;
+async function volumeSet(pct, mute) {
+  const r = await call("volumeSet", pct, !!mute);
+  if (r && r.ok === false) { toast(r.error, true); return false; }
+  S.volume = Object.assign(S.volume || {}, { volume: pct, mute: !!mute });
+}
+function volumeExtra() {
+  const ov = S.files.overlayStatus, min = (S.volume && S.volume.overlayMin) || "1.2.8";
+  const old = ov === "missing" || ov === "outdated" || (ov !== "newer" && cmpVer(S.files.overlayVersion || "0", min) < 0);
+  return old ? `<p class="warn">${t("Needs the EXVS Overlay {v} or newer: it sets the volume inside the game.", { v: min })}</p><button class="btn primary" onclick="installOverlayNow()">${t(ov === "missing" ? "Install overlay" : "Update overlay")}</button>` : "";
+}
 function displayOptions(side, who) {
   return [
     { section: who },
@@ -854,8 +929,9 @@ const CATS = {
     { section: "Startup" },
     cycle({ label: "Opening screens", desc: "Skip the warning and logo screens when the game boots.", values: () => ["Show all", "Skip reminder", "Skip logos", "Skip all"],
       get: () => S.cfg.openingSkip, set: v => S.cfg.openingSkip = v }),
-    cycle({ label: "Play button starts", desc: "What the Play button launches. The Live Monitor is the spectator screen of the arcade.", values: () => ["Client", "Live Monitor", "Client + Live Monitor"],
-      get: () => ["client", "lm", "both"].indexOf(S.app.mode), set: v => S.app.mode = ["client", "lm", "both"][v] }),
+    cycle({ label: "Play button starts", desc: "What the Play button launches. The Live Monitor is the spectator screen of the arcade.",
+      values: () => ["Client", "Live Monitor", "Client + Live Monitor"].concat(S.app.solo ? ["Solo (offline)"] : []),
+      get: () => playModes().indexOf(S.app.mode), set: v => S.app.mode = playModes()[v] }),
     { section: "Game" },
     toggle({ label: "Quick skin change", desc: "Lets you change the unit's skin quickly on the unit select screen.", get: () => S.cfg.enableQuickSkinChange, set: v => S.cfg.enableQuickSkinChange = v }),
     cycle({ label: "Region", desc: "Arcade location shown to other players (Japanese prefecture).", type: "select",
@@ -867,6 +943,20 @@ const CATS = {
         return old ? `<p class="warn">${t("Needs the EXVS Overlay {v} or newer: it loads the replay patch inside the game.", { v: min })}</p><button class="btn primary" onclick="installOverlayNow()">${t(ov === "missing" ? "Install overlay" : "Update overlay")}</button>` : ""; },
       get: () => !!(S.replay && S.replay.enabled), set: async v => { const r = await call("replaySet", v); if (r && r.ok === false) { toast(r.error, true); return false; }
         S.replay = Object.assign(S.replay || {}, { enabled: v }); toast(v ? "Replays on every machine: on" : "Replays on every machine: off"); }, noSave: true }),
+    toggle({ label: "Loose replays", desc: "Live Monitor only, with Replays on every machine: when it starts, .bin replays copied into the game's replay folders are added to LATEST REPLAYS (STORE). It takes every folder, so the Global and tournament replays show up there too.",
+      get: () => !!S.app.looseReplays, set: v => S.app.looseReplays = v }),
+    toggle({ label: "Sync Global replays", desc: "When Play starts the game's Live Monitor, it first gets the card server's online replays for REPLAY › GLOBAL, all at once. Without it the Live Monitor downloads them by itself, one every few minutes.",
+      get: () => S.app.syncReplays !== false, set: v => S.app.syncReplays = v }),
+    { type: "actions", label: "Global replays", desc: "Gets the Global replays now. Close the Live Monitor first.",
+      actions: [["Sync now", async () => { const r = await call("syncReplaysNow");
+        if (!r || r.ok === false) toast((r && r.error) || "Sync failed", true);
+        else toast(t("Global replays: {n} ({d} new)", { n: r.count, d: r.downloaded })); }]] },
+    { section: "Sound" },
+    { type: "range", label: "Game volume", min: 0, max: 100, step: 5, extra: volumeExtra,
+      desc: "Volume of the game's music, voices and effects, from 0 to 100. Other apps keep theirs. The EXVS Overlay sets it when the game starts; while you play, change it in the overlay's Sound tab (Insert).",
+      get: volPct, set: v => volumeSet(v, S.volume && S.volume.mute) },
+    toggle({ label: "Mute", desc: "Silences the game, keeping the volume above for when you turn it back on. Same as Mute in the overlay's Sound tab.", extra: volumeExtra,
+      get: () => !!(S.volume && S.volume.mute), set: async v => { if (await volumeSet(volPct(), v) === false) return false; toast(v ? "Game muted" : "Game sound on"); }, noSave: true }),
     { section: "Launcher" },
     toggle({ label: "Close launcher on Play", desc: "Closes this window a few seconds after the game starts. N2N stays connected while the game runs.", get: () => S.app.closeOnPlay, set: v => S.app.closeOnPlay = v }),
   ]},
@@ -882,6 +972,9 @@ const CATS = {
       set: v => { if (v === 1) S.cfg.server = "127.0.0.1:28080"; else if (/127\.0\.0\.1|localhost/.test(S.cfg.server)) S.cfg.server = ""; } }),
     { type: "text", label: "Server address", desc: "Exact address written to the game's config.", secret: () => S.app.streamer, get: () => S.cfg.server, set: v => S.cfg.server = v.trim(), rerender: true },
     { type: "text", label: "Serial", desc: "4 letters or numbers that identify this machine.", get: () => S.cfg.serial, set: v => S.cfg.serial = v.trim().slice(0, 4), maxlength: 4 },
+    { type: "text", label: "Cabinet number", desc: "Which cabinet (PCB) of the store this PC is, from 1 to 16, like the test menu's network ID. Every PC on the same Live Monitor needs a different number. In online mode it also sets the game's port (48001 + cabinet − 1). Close the game before changing it.",
+      maxlength: 2, digits: true, noSave: true, get: () => String(((S.cmg && S.cmg.netId) || 0) + 1), set: () => {}, commit: v => cabinetCommit(v),
+      extra: () => S.cmg && S.cmg.error ? `<p class="warn">${esc(t(S.cmg.error))}</p>` : "" },
   ]},
   advanced: { title: "Advanced", items: () => [
     { section: "Loader" },
@@ -974,12 +1067,20 @@ function renderOpts() {
       const on = !!it.get();
       c.innerHTML = `<div class="onoff"><button data-v="0" class="${on ? "" : "on"}">${t("OFF")}</button><button data-v="1" class="${on ? "on" : ""}">${t("ON")}</button></div>`;
       c.querySelectorAll("button").forEach(b => b.onclick = () => { focusRow(idx); setToggle(idx, b.dataset.v === "1"); });
+    } else if (it.type === "range") {
+      const v = it.get();
+      c.innerHTML = `<div class="rng"><input type="range" min="${it.min}" max="${it.max}" step="1" value="${v}"><span class="num">${v}</span></div>`;
+      const r = c.querySelector("input"), n = c.querySelector(".num");
+      r.oninput = () => { n.textContent = r.value; };
+      r.onchange = () => { focusRow(idx, true); it.set(+r.value); };
+      r.onfocus = () => focusRow(idx, true);
     } else if (it.type === "text" || it.type === "password") {
       const secret = !!(it.secret && it.secret());
       c.innerHTML = `<input type="${secret ? "password" : it.type}" ${it.maxlength ? `maxlength="${it.maxlength}"` : ""} ${secret ? 'autocomplete="off"' : ""}>`;
       const inp = c.querySelector("input"); inp.value = it.get() ?? "";
-      inp.oninput = () => { it.set(inp.value); changed(); };
-      inp.onchange = () => { if (it.rerender) renderOpts(); };
+      if (it.digits) inp.inputMode = "numeric";
+      inp.oninput = () => { if (it.digits) inp.value = inp.value.replace(/\D/g, ""); it.set(inp.value); if (!it.noSave) changed(); };
+      inp.onchange = () => { if (it.commit) it.commit(inp.value); else if (it.rerender) renderOpts(); };
       inp.onfocus = () => focusRow(idx, true);
       if (it.type === "password" && !secret) { inp.onmouseenter = () => inp.type = "text"; inp.onmouseleave = () => { if (document.activeElement !== inp) inp.type = "password"; }; inp.onblur = () => inp.type = "password"; }
     } else if (it.type === "actions") {
@@ -1012,6 +1113,11 @@ async function change(i, d) {
   if (it.type === "cycle") { const n = it.values().length; it.set((it.get() + d + n) % n); }
   else if (it.type === "select") { const n = it.values().length; it.set(Math.min(n - 1, Math.max(0, it.get() + d))); }
   else if (it.type === "toggle") { await setToggle(i, !it.get()); return; }
+  else if (it.type === "range") {
+    const v = Math.min(it.max, Math.max(it.min, it.get() + d * (it.step || 1)));
+    if (v !== it.get()) await it.set(v);
+    renderOpts(); return;
+  }
   else return;
   changed(); renderOpts();
 }
@@ -1451,13 +1557,30 @@ function renderQuick() {
   $("#q-server").textContent = !sv ? t("Not set") : S.app.streamer ? t("Hidden (streamer mode)") : sv;
   $("#q-server").className = sv && !S.app.streamer ? "" : "muted";
   for (const b of $$("#mode-seg button")) b.classList.toggle("on", b.dataset.mode === S.app.mode);
+  $('#mode-seg button[data-mode="solo"]').hidden = !S.app.solo;
 }
 for (const b of $$("#mode-seg button")) b.onclick = () => { S.app.mode = b.dataset.mode; changed(); renderPlayBtn(); };
+// hidden Solo mode: 7 quick clicks on the sidebar logo show / hide it
+{
+  let clicks = 0, last = 0;
+  $(".logo").addEventListener("click", () => {
+    const now = Date.now();
+    clicks = now - last < 700 ? clicks + 1 : 1; last = now;
+    if (clicks < 7 || !S) return;
+    clicks = 0;
+    S.app.solo = !S.app.solo;
+    if (!S.app.solo && S.app.mode === "solo") S.app.mode = "client";
+    changed(); renderQuick();
+    toast(S.app.solo ? "Solo mode unlocked" : "Solo mode hidden");
+  });
+}
 
 let running = false, lastGameSt = { client: false, lm: false };
 // the Play button turns into Close only when what the selected mode starts is running
 // (Client running + "Live Monitor" selected = Play, to start the Live Monitor too)
-const modeRunning = () => { const m = S && S.app.mode, st = lastGameSt; return m === "lm" ? !!st.lm : m === "both" ? !!(st.client || st.lm) : !!st.client; };
+const modeRunning = () => { const m = S && S.app.mode, st = lastGameSt; return m === "lm" ? !!st.lm : m === "both" || m === "solo" ? !!(st.client || st.lm) : !!st.client; };
+// play modes in order; "solo" (client + background LiteMonitor on 127.0.0.1) only once unlocked
+function playModes() { return ["client", "lm", "both"].concat(S && S.app.solo ? ["solo"] : []); }
 function renderPlayBtn() {
   const btn = $("#play-btn"), on = modeRunning();
   btn.classList.toggle("running", on);
@@ -1468,7 +1591,7 @@ $("#play-btn").onclick = async () => {
   const btn = $("#play-btn");
   if (modeRunning()) {
     const m = S.app.mode;
-    if (confirm(t(m === "lm" ? "Close the Live Monitor?" : m === "both" ? "Close the game?" : "Close the client?"))) await call("stopGame", m);
+    if (confirm(t(m === "lm" ? "Close the Live Monitor?" : m === "both" || m === "solo" ? "Close the game?" : "Close the client?"))) await call("stopGame", m);
     return;
   }
   if (!S.cfg.chipId) { toast("Set your card name in Settings › Account first", true); showPage("settings"); openCat("account"); return; }
@@ -1530,6 +1653,107 @@ async function poll() {
   } catch (e) { /* host busy */ }
   setTimeout(poll, 1000);
 }
+
+// ================================================================ online: Online mode (Class Match G)
+const CMG_SERIAL_PREFIX = "28951428";   // the loader puts it before the serial of config.ini
+let cmgIface = null, cmgBusy = false;
+function cmgDefaultIface() {
+  const c = S.cmg || {};
+  return cmgIface || (c.on ? S.cfg.client.iface : "") || c.iface || S.cfg.client.iface;
+}
+function renderCmg() {
+  if (!S) return;
+  const c = S.cmg || {};
+  $("#chip-cmg").hidden = !c.on;
+  $("#cmg-hero").classList.toggle("on", !!c.on);
+  const pill = $("#cmg-pill"); pill.textContent = t(c.on ? "On" : "Off"); pill.className = "pill" + (c.on ? "" : " off");
+  const btn = $("#cmg-toggle"); btn.textContent = t(c.on ? "Turn off" : "Turn on"); btn.disabled = cmgBusy || !!c.error;
+  const warn = c.error ? t(c.error)
+    : c.lm === "missing" ? t("LiteMonitor.exe isn't in the game folder. You can still turn it on, but another PC in your house must run the Live Monitor.")
+    : c.lm === "old" ? t("Your LiteMonitor is too old for online mode: update it to 2.0.0 or newer.")
+    : c.on && c.iface && S.cfg.client.iface !== c.iface ? t("The game uses the adapter \"{a}\", but your internet comes from \"{b}\".", { a: S.cfg.client.iface, b: c.iface }) : "";
+  $("#cmg-warn").textContent = warn; $("#cmg-warn").hidden = !warn;
+  const sn = (S.cfg.serial || "").trim();
+  $("#cmg-serial").textContent = S.app.streamer ? t("Hidden (streamer mode)") : sn ? CMG_SERIAL_PREFIX + sn : t("Not set");
+  $("#cmg-copy").disabled = !sn;
+  const cur = cmgDefaultIface();
+  $("#cmg-iface").innerHTML = [...new Set([...(S.ifaces || S.interfaces || []), cur].filter(Boolean))].map(n => `<option${n === cur ? " selected" : ""} value="${esc(n)}">${esc(n)}${n === c.iface ? " ★" : ""}</option>`).join("");
+  $("#cmg-port").innerHTML = [...Array(16).keys()].map(i => `<option value="${i}"${i === c.netId ? " selected" : ""}>${48001 + i}</option>`).join("");
+  $("#cmg-port").disabled = !!c.error;
+}
+async function cmgRefresh() { if (!S || cmgBusy) return; const c = await call("cmgState"); if (c && !cmgBusy) { const was = !!(S.cmg && S.cmg.on); S.cmg = c; renderCmg(); if (was !== !!c.on || !document.activeElement?.closest("#sp-players")) renderSplit(); } }
+function cmgUseIface(name) { for (const side of ["client", "lm"]) { S.cfg[side].iface = name; S.cfg[side].ipRun = false; } }
+async function cmgApplied() {   // the fields of the VPN / LAN tab show the same settings
+  for (const s of $$(".net-sel")) s.innerHTML = [...new Set([...S.ifaces, S.cfg.client.iface, S.cfg.lm.iface].filter(Boolean))].map(n => `<option>${esc(n)}</option>`).join("");
+  bindForm();
+  for (const sw of $$("[data-iprun]")) $(`[data-ipbox="${sw.dataset.iprun}"]`).classList.toggle("open", S.cfg[sw.dataset.iprun].ipRun);
+  renderQuick(); renderOpts(); renderSplit();
+  const r = await saveNow();
+  if (r && r.ok === false) toast(r.error || "Could not save", true);
+}
+$("#cmg-toggle").onclick = async () => {
+  if (cmgBusy || !S) return;
+  const on = !(S.cmg && S.cmg.on), iface = cmgDefaultIface();
+  if (on && !iface) { toast("Choose your internet adapter first", true); return; }
+  cmgBusy = true; renderCmg();
+  try {
+    const r = await call("cmgSet", on, { clientIface: S.cfg.client.iface, lmIface: S.cfg.lm.iface, clientIpRun: !!S.cfg.client.ipRun, lmIpRun: !!S.cfg.lm.ipRun,
+      mode: S.app.mode, lmExe: S.programs.lm || "" });
+    if (!r || r.ok === false) { toast((r && r.error) || "Could not change the online mode", true); return; }
+    S.cmg = r.state;
+    if (on) {
+      cmgUseIface(iface);
+      if (r.lmExe) {   // Client + LM with LiteMonitor
+        S.app.mode = "both"; S.programs.lm = r.lmExe;
+        if (!S.programs.lmList.includes(r.lmExe)) S.programs.lmList.push(r.lmExe);
+        S.programs.found[r.lmExe] = true; S.files.lm = true;
+      } else S.app.mode = "client";
+    } else if (r.restore) {
+      const b = r.restore;
+      S.cfg.client.iface = b.clientIface; S.cfg.lm.iface = b.lmIface; S.cfg.client.ipRun = b.clientIpRun; S.cfg.lm.ipRun = b.lmIpRun;
+      if (b.mode && playModes().includes(b.mode)) S.app.mode = b.mode;
+      S.programs.lm = b.lmExe || "";
+    }
+    cmgIface = null;
+    await cmgApplied();
+    toast(on ? "Online mode on: press Play" : r.restore ? "Online mode off: your VPN settings are back" : "Online mode off: pick your VPN adapter in VPN / LAN");
+  } finally { cmgBusy = false; renderCmg(); }
+};
+$("#cmg-iface").onchange = async e => {
+  cmgIface = e.target.value;
+  if (S.cmg && S.cmg.on) { cmgUseIface(cmgIface); cmgIface = null; await cmgApplied(); }
+  renderCmg();
+};
+$("#cmg-port").onchange = async e => {
+  const r = await call("cmgPort", +e.target.value);
+  if (!r || r.ok === false) toast((r && r.error) || "Could not change the port", true); else { S.cmg = r.state; toast("Port changed"); }
+  renderCmg();
+};
+// Settings › Account › Cabinet number: the same networkId of 29\testmode_pcb.json (shown 1-16, stored 0-15).
+// It is written right away (not with the other settings), a moment after the last change so ◀ ▶ on a pad writes once.
+// Written right away when the field is left (Enter or Tab), not with the other settings.
+async function cabinetCommit(text) {
+  const redraw = () => { renderCmg(); if ($("#page-settings").classList.contains("active") && cat === "account") renderOpts(); };
+  const n = +text;
+  if (!/^\d{1,2}$/.test(text) || n < 1 || n > 16) { toast("The cabinet number goes from 1 to 16", true); redraw(); return; }
+  if (!S.cmg || S.cmg.error) { toast(S.cmg && S.cmg.error || "Could not change the cabinet", true); redraw(); return; }
+  if (n - 1 === (S.cmg.netId || 0)) return;
+  const r = await call("cmgPort", n - 1);
+  if (!r || r.ok === false) toast((r && r.error) || "Could not change the cabinet", true);
+  else { S.cmg = r.state; toast(t("Cabinet {n} saved", { n })); }
+  redraw();
+}
+$("#cmg-copy").onclick = () => copySerial(S.cfg.serial);
+async function copySerial(serial) {   // the 4 characters of config.ini
+  const text = CMG_SERIAL_PREFIX + (serial || "").trim();
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {   // no clipboard API in this page
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+    ok = document.execCommand("copy"); ta.remove();
+  }
+  toast(ok ? "Serial copied" : "Could not copy", !ok);
+}
+$("#chip-cmg").onclick = () => { showPage("online"); $('#online-tabs [data-ot="cmg"]').click(); };
 
 // ================================================================ online + mods pages
 $("#n2n-start").onclick = async () => { await saveNow(); const r = await call("n2nStart"); if (r && r.ok === false) toast(r.error, true); };
@@ -1597,12 +1821,19 @@ function spInputState(inp) {   // [text, class]
   if (inp.startsWith("di:")) { const n = spDiByName(inp).length; return n === 1 ? [t("Connected · press a button to check"), "ok"] : n ? [t("Several controllers have this name: choose which one"), "bad"] : [t("Controller not connected"), "bad"]; }
   return [t("Choose a controller"), "bad"];
 }
+function spDupSerial(i) { const p = S.split.p, me = (p[i].serial || "").toLowerCase(); return !!me && p.slice(0, S.split.players).some((x, k) => k !== i && (x.serial || "").toLowerCase() === me); }
 function renderSplit() {
   const sp = S && S.split; if (!sp) return;
   for (const b of $$("#sp-count button")) b.classList.toggle("on", +b.dataset.n === sp.players);
+  const online = !!(S.cmg && S.cmg.on);
+  $("#sp-online").hidden = !online;
+  sp.p[0].serial = (S.cfg.serial || "").trim();   // player 1 is this PC's own cabinet
   const ifs = [...new Set([...(S.interfaces || []), sp.iface].filter(Boolean))];
   if (!sp.iface) sp.iface = ifs.find(n => /ethernet|wi-?fi|wlan|lan/i.test(n)) || ifs[0] || "";
-  $("#sp-iface").innerHTML = ifs.map(n => `<option${n === sp.iface ? " selected" : ""}>${esc(n)}</option>`).join("");
+  // online: the internet adapter of the Online page
+  const ifc = online ? S.cfg.client.iface : sp.iface;
+  $("#sp-iface").innerHTML = [...new Set([...ifs, ifc].filter(Boolean))].map(n => `<option${n === ifc ? " selected" : ""}>${esc(n)}</option>`).join("");
+  $("#sp-iface").disabled = online; $("#sp-iface").title = online ? t("Online mode uses the internet adapter of the Online page") : "";
   $("#sp-res").innerHTML = SP_RES.map(i => `<option value="${i}"${i === sp.resolution ? " selected" : ""}>${RES[i].label}</option>`).join("");
   $("#sp-lm").checked = !!sp.startLM;
   $("#sp-free").checked = sp.freePlay !== false;
@@ -1618,14 +1849,23 @@ function renderSplit() {
       <select data-f="monitor" data-n="${i}">${monOpts(spMonOf(p))}</select>
       <div class="sp-two"><div><label class="fl">${esc(t("Card (chip ID)"))}</label><input type="text" data-f="chipId" data-n="${i}" value="${esc(p.chipId)}"></div>
       <div><label class="fl">${esc(t("Access code"))}</label><input type="text" data-f="accessCode" data-n="${i}" value="${esc(p.accessCode)}"></div></div>
+      <label class="fl">${esc(t("Serial"))}</label>
+      <div class="sp-serial"><span class="pre">${S.app.streamer ? "" : CMG_SERIAL_PREFIX}</span><input type="${S.app.streamer ? "password" : "text"}" maxlength="4" data-f="serial" data-n="${i}" value="${esc(p.serial)}"${i ? "" : ` disabled title="${esc(t("This PC's serial: change it in Settings › Account"))}"`}><button class="btn" data-copy="${i}">${esc(t("Copy"))}</button></div>
+      ${spDupSerial(i) ? `<div class="sp-dup">${esc(t("Another player has this serial"))}</div>` : ""}
     </div>`;
   }).join("");
   for (const el of $$("#sp-players [data-f]")) el.onchange = () => {
     const f = el.dataset.f;
+    if (f === "serial") {   // 4 letters or numbers
+      const v = el.value.trim();
+      if (!/^[A-Za-z0-9]{4}$/.test(v)) { toast("The serial needs 4 letters or numbers", true); renderSplit(); return; }
+      S.split.p[+el.dataset.n].serial = v; changed(); renderSplit(); return;
+    }
     S.split.p[+el.dataset.n][f] = f === "monitor" ? +el.value : el.value.trim(); changed();
     if (f === "input") renderSplit();
     if (f === "monitor") renderSplitPreview();
   };
+  for (const el of $$("#sp-players [data-copy]")) el.onclick = () => copySerial(S.split.p[+el.dataset.copy].serial);
   const left = !!(sp.pending && sp.pending.ips) && !spRunning;
   $("#sp-left").hidden = !left;
   if (left) $("#sp-left-text").textContent = t("The network addresses of the last splitscreen session are still on '{iface}' ({ips}).", { iface: sp.pending.iface, ips: sp.pending.ips });
@@ -1645,6 +1885,7 @@ $("#sp-iface").onchange = e => { S.split.iface = e.target.value; changed(); };
 $("#sp-res").onchange = e => { S.split.resolution = +e.target.value; changed(); };
 $("#sp-lm").onchange = e => { S.split.startLM = e.target.checked; changed(); };
 $("#sp-free").onchange = e => { S.split.freePlay = e.target.checked; changed(); };
+$("#sp-online-btn").onclick = () => { showPage("online"); $('#online-tabs [data-ot="cmg"]').click(); };
 $("#sp-ov-btn").onclick = async () => {
   const r = await call("installOverlay");
   if (r && r.ok === false) return toast(r.error, true);
@@ -1914,7 +2155,7 @@ $("#tr-lic-ok").onclick = async () => { await call("trainingAccept"); S.training
 $("#tr-ov-btn").onclick = async () => {
   const r = await call("installOverlay");
   if (r && r.ok === false) return toast(r.error, true);
-  S.files.overlay = true; S.files.overlayStatus = "current"; renderOverlayBanner(); renderSplit(); renderTraining(); toast("Overlay installed");
+  S.files.overlay = true; S.files.overlayStatus = "current"; renderOverlayBanner(); renderSplit(); renderTraining(); renderCmg(); toast("Overlay installed");
 };
 
 // ================================================================ controller navigation (Gamepad API, standard mapping)
@@ -2033,7 +2274,7 @@ function onPad(b) {
   if (b === "a") return activateGp();
   if (b === "b") { if (page !== "play") { showPage("play"); setGp($("#play-btn")); } return; }
   if (b === "x" && page === "play") {
-    const modes = ["client", "lm", "both"]; S.app.mode = modes[(modes.indexOf(S.app.mode) + 1) % 3]; changed(); renderPlayBtn();
+    const modes = playModes(); S.app.mode = modes[(modes.indexOf(S.app.mode) + 1) % modes.length]; changed(); renderQuick();
   }
 }
 
@@ -2081,7 +2322,7 @@ requestAnimationFrame(padLoop);
     sync(); sw.addEventListener("change", sync);
   }
   const st = $("#n2n-static"); st.checked = !S.n2n.dhcp; st.onchange = () => { S.n2n.dhcp = !st.checked; changed(); };
-  renderCats(); renderOpts(); renderQuick(); renderOverlayBanner(); renderSplit(); renderTraining();
+  renderCats(); renderOpts(); renderQuick(); renderOverlayBanner(); renderSplit(); renderTraining(); renderCmg();
   setBackground(S.background);
   setTimeout(() => call("uiReady"), 30);
   trLoadNpcs();   // the host shows the window (and closes its splash) once the page is drawn

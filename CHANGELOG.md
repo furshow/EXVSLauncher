@@ -3,6 +3,44 @@
 All notable changes to EXVS Launcher. The release workflow (.github/workflows/build-release.yml) uses the
 section of the released version as the release notes.
 
+## [1.7.0] - 2026-12-03
+- Bundles **EXVS Overlay 1.2.8** (Sound tab, Live Monitor downloads, replays to the card server). Game volume needs it.
+- **Global replay sync** (Settings > Gameplay > Replays): when Play starts the game's Live Monitor, the launcher first
+  gets the card server's online replays for REPLAY > GLOBAL all at once (`29\replay_global` and its `replay_list.json`)
+  and tells the Live Monitor which one it has last (`29\download\data.json`), instead of the Live Monitor downloading
+  them itself one every ~5 minutes. Also a Sync now button (with the Live Monitor closed). On by default; needs a card
+  server with the LM replays update (Server-Infinite ClassRate), other servers are left alone.
+- **LATEST REPLAYS (STORE) shows only the store's replays again**: M1kou's replay patch (Replays on every machine)
+  added every unlisted `.bin` of every `29\replay_*` folder to the store list when the Live Monitor started, so the
+  GLOBAL and tournament replays appeared there too. Its `AutoRegisterReplayBins` is now off by default and a setting:
+  **Loose replays** (Settings > Gameplay > Replays), written to the patch's config on save and before Play starts the
+  Live Monitor.
+- **Game volume** (Settings > Gameplay > Sound): a 0-100 slider and Mute for the game's music, voices and effects.
+  Saved in `EXVSOverlay.ini` (`volume`, `mute`), the same setting as the EXVS Overlay's Sound tab, and applied by the
+  overlay when the game starts (needs EXVS Overlay 1.2.8 or newer). Keyboard / controller: left and right move it by 5.
+- **Cabinet number** (Settings > Account): pick which cabinet (PCB) of the store this PC is, 1 to 16, without
+  opening the test menu (`29\testmode_pcb.json` networkId). Every PC on the same Live Monitor needs its own number.
+  Saved right away, only with the game closed; in online mode it is the same setting as the UDP port.
+- **Online mode** (Online > Online): one button turns the game's online mode on or off (Class Match G, Mix
+  Match...), instead of the ClassMatchG .bat files. It also picks the internet adapter and Client + LM, and puts your
+  VPN adapter and play mode back when it is turned off. The tab shows the serial the card server's admin needs and
+  lets you change the game's UDP port. Only with the game and the Live Monitor closed; backups in
+  `ClassMatchG\backup`. Needs LiteMonitor 2.0.0 or newer on the PC that runs the Live Monitor. Solo asks to
+  turn it off first.
+- **Splitscreen in online mode** (experimental): with the online mode on, every copy starts online too, on the internet
+  adapter of the Online page, each with its own serial and UDP port. Copies follow the mode of the game folder, so
+  turning it off puts them back to In-Store.
+- **Splitscreen serials**: each player's serial is shown on their card, with a copy button; players 2 to 4 can change
+  theirs, and the session doesn't start if two are equal. Player 1 always has this PC's serial (it used to keep an old
+  copy of it).
+- **Solo mode (hidden)**: 7 quick clicks on the launcher logo show a **Solo** play mode. It starts the client and
+  LiteMonitor in the background on this PC only, both on 127.0.0.1, so the game runs without a VPN, a network
+  adapter or another PC (for example offline). Needs LiteMonitor.exe in the game folder (or picked as the Live
+  Monitor program). 7 more clicks hide it again.
+  The game loader (bngrw.dll) never looked at the last network adapter Windows lists, which is the loopback one, so
+  it answered "Failed to find interface". The first Solo play patches that loop (2 instructions, backup
+  bngrw.dll.before_solo); other modes behave as before.
+
 ## [1.6.1] - 2026-11-23
 - Bundles **EXVS Overlay 1.2.6** (Custom Training plays NPCs in every slot). Custom Training needs it.
 ### Custom Training

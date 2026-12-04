@@ -59,7 +59,7 @@ static json split_get_state(const json &cfg) {
         players.push_back({ {"input", me.get(S, (k + "Input").c_str(), def_in.c_str())},
                             {"chipId", me.get(S, (k + "Chip").c_str(), n == 1 ? chip.c_str() : (chip.empty() ? ("Player" + std::to_string(n)) : chip + "_P" + std::to_string(n)).c_str())},
                             {"accessCode", me.get(S, (k + "Code").c_str(), code.c_str())},
-                            {"serial", n == 1 ? me.get(S, "P1Serial", serial.c_str()) : ser},
+                            {"serial", n == 1 ? serial : ser},   // player 1 is this PC's own cabinet
                             {"monitor", me.geti(S, (k + "Monitor").c_str(), me.geti(S, "Monitor", 0))} });   // old single setting = default
     }
     json monitors = json::array();
@@ -91,7 +91,8 @@ static void split_save_state(const json &sp) {
         me.set(S, (k + "Input").c_str(), js(p, "input"));
         me.set(S, (k + "Chip").c_str(), js(p, "chipId"));
         me.set(S, (k + "Code").c_str(), js(p, "accessCode"));
-        if (!js(p, "serial").empty()) me.set(S, (k + "Serial").c_str(), js(p, "serial"));
+        if (n == 1) me.del(S, "P1Serial");   // older versions froze a copy of the PC's serial here
+        else if (!js(p, "serial").empty()) me.set(S, (k + "Serial").c_str(), js(p, "serial"));
         me.set(S, (k + "Monitor").c_str(), std::to_string(std::max(0, ji(p, "monitor", 0))));
     }
 }
@@ -534,7 +535,13 @@ static bool write_player_testmode(const std::wstring &src, const std::wstring &d
     bool have_root = read_svd1(src, root, rf);
     if (!(exists(dst) && read_svd1(dst, j, f))) { if (!have_root) return false; j = root; f = rf; }
     json &st = j["storage"];
-    st[".TestModeParam.game.networkId"] = { {"value", id}, {"type", 1} };
+    // versus mode (group 0 battleMode: 0 online, 1 In-Store) like the game folder's client; online, the copies also start
+    // from its port (48001 + networkId)
+    const char *bm = ".TestModeParam.gameServerPcb.settingFile.[0].group.[0].battleMode", *ni = ".TestModeParam.game.networkId";
+    auto root_num = [&](const char *k, int def) { return have_root && root["storage"].contains(k) && root["storage"][k].is_object() ? ji(root["storage"][k], "value", def) : def; };
+    int mode = root_num(bm, 1);
+    if (have_root) st[bm] = { {"value", mode}, {"type", 1} };
+    st[ni] = { {"value", mode == 0 ? (root_num(ni, 0) + id) % 16 : id}, {"type", 1} };
     const char *fp = ".TestModeParam.coin.freePlay";
     int root_fp = have_root && root["storage"].contains(fp) ? root["storage"][fp].value("value", 0) : 0;
     st[fp] = { {"value", free_play ? 1 : root_fp}, {"type", 1} };
@@ -649,7 +656,10 @@ static std::string split_players(const json &state, int count, std::vector<Split
             for (auto &o : pl) if (!o.pad_path.empty() && same_path(o.pad_path, x.pad_path)) return (who + " has the same controller as another player");
         } else return (who + ": choose a controller or the keyboard");
         if (x.chip.empty()) return (who + ": enter a card (chip ID)");
-        if (x.serial.empty()) x.serial = n == 1 ? js(state["cfg"], "serial") : random_serial();
+        if (n == 1) x.serial = trim(js(state["cfg"], "serial"));
+        if (x.serial.empty()) x.serial = random_serial();
+        // the card server tells the cabinets apart by their serial
+        for (auto &o : pl) if (_stricmp(o.serial.c_str(), x.serial.c_str()) == 0) return ("Each player needs their own serial (" + who + " has the same serial as another player)");
         for (auto &o : pl) if (o.chip == x.chip) return ("Each player needs their own card (" + who + " has the same chip ID as another player)");
         pl.push_back(x);
     }
@@ -693,7 +703,8 @@ static void split_clean_net_keys(const std::wstring &file) {
 }
 
 // Each player's folder: config.ini (a copy of the game folder's, with this player's address, serial, controller and
-// [split] section), card.ini, and 29\testmode_pcb.json with cabinet number = player - 1.
+// [split] section), card.ini, and 29\testmode_pcb.json with cabinet number = player - 1
+// (online mode: the game folder's + player - 1) and the same versus mode as the game folder's client.
 static void split_write_players(const json &state, const std::vector<SplitPlayer> &pl, const std::vector<std::string> &ips, int res) {
     int count = (int)pl.size();
     const json &pads = state["controller"];
@@ -773,7 +784,8 @@ static json do_split(json state) {
     if (!state.contains("split") || !state["split"].is_object()) return split_fail("No splitscreen settings");
     const json &sp = state["split"];
     int count = std::max(2, std::min(4, ji(sp, "players", 2)));
-    std::string iface = trim(js(sp, "iface"));
+    const bool online = cmg_online();   // Online mode: every copy matches through the card server
+    std::string iface = trim(online ? js(state["cfg"]["client"], "iface") : js(sp, "iface"));   // online: the internet adapter chosen on the Online page
     int res = ji(sp, "resolution", 3); if (res < 0 || res > 6) res = 3;
     if (!exists(path_of(CLIENT_EXE))) return split_fail("vsac29_Release.exe not found next to the launcher");
     if (!find_procs(CLIENT_EXE, true).empty()) return split_fail("The game is already running: close it first");
@@ -794,7 +806,7 @@ static json do_split(json state) {
     if (!ad.up) return split_fail("The adapter '" + iface + "' is not connected");
 
     write_game_files(state);   // the game folder's own files (Live Monitor, keys, buttons)
-    log_line("splitscreen: %d players on '%s' (%s/%d)", count, iface.c_str(), ip_str(ad.ip).c_str(), ad.prefix);
+    log_line("splitscreen%s: %d players on '%s' (%s/%d)", online ? " (online mode)" : "", count, iface.c_str(), ip_str(ad.ip).c_str(), ad.prefix);
 
     // network addresses: one per player
     set_busy("Looking for free network addresses…");
