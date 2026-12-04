@@ -63,6 +63,11 @@ static int replay_selftest(const wchar_t *dir, const wchar_t *out) {
     r["on2"] = replay_set(true);
     r["configKept"] = (int)GetPrivateProfileIntW(L"Replay", L"ReplayDiagnostics", -1, (replay_dir() + L"xinputPatchConfig.ini").c_str());
     r["afterOn2"] = replay_get_state();
+    // Loose replays (lmreplay.h): off in the shipped config, then on and off again
+    auto autoreg = [] { return (int)GetPrivateProfileIntW(L"Replay", L"AutoRegisterReplayBins", -1, (replay_dir() + L"xinputPatchConfig.ini").c_str()); };
+    r["autoRegShipped"] = autoreg();
+    lmr_set_autoregister(true);  r["autoRegOn"] = autoreg();
+    lmr_set_autoregister(false); r["autoRegOff"] = autoreg();
     FILE *f = _wfopen(out, L"wb"); if (!f) return 1;
     std::string s = r.dump(2); fwrite(s.data(), 1, s.size(), f); fclose(f);
     return 0;

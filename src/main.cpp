@@ -34,7 +34,7 @@
 #include "overlay_version.h"   // OVERLAY_BUNDLED_VERSION, generated from ../EXVSOverlay/src/menu.h
 
 using json = nlohmann::json;
-static const char *VERSION = "1.6.1";
+static const char *VERSION = "1.7.0";
 
 // ---------------------------------------------------------------------------------------------
 // strings / paths
@@ -224,7 +224,9 @@ static void kill_at(const std::wstring &full) {
         if (h) { TerminateProcess(h, 0); CloseHandle(h); }
     }
 }
-static bool lm_running() { return !procs_at(lm_path()).empty() || !find_procs(LM_EXE, true).empty(); }
+// Solo mode's Live Monitor: the selected one when it isn't the game's own LM (e.g. LiteMonitor), else LiteMonitor.exe
+static std::wstring solo_lm_path() { return lm_is_default() ? path_of(L"LiteMonitor.exe") : lm_path(); }
+static bool lm_running() { return !procs_at(lm_path()).empty() || !procs_at(solo_lm_path()).empty() || !find_procs(LM_EXE, true).empty(); }
 static bool server_running() { return !procs_at(server_exe()).empty(); }
 static std::string start_server() {   // "" = ok (or already running), else an error
     std::wstring s = server_exe();
@@ -330,7 +332,31 @@ static const char *overlay_status() {
 static json split_get_state(const json &cfg);   // split.h
 static json training_get_state();                // training.h
 static json replay_get_state();                  // replay.h
+static json lmreplay_sync(bool check_lm);         // lmreplay.h
+static void lmr_set_autoregister(bool on);        // lmreplay.h
+
+// Game volume (Settings > Gameplay > Sound): [Overlay] volume / mute of EXVSOverlay.ini. The EXVS Overlay
+// (VOLUME_OVERLAY_MIN or newer) sets the game's Windows audio level from it when the game starts; its Sound tab
+// changes it while playing. volume -1 = not set: the overlay leaves the level Windows remembers alone.
+static const char *VOLUME_OVERLAY_MIN = "1.2.8";
+static json volume_get_state() {
+    Ini ov(L"EXVSOverlay.ini");
+    int v = ov.geti("Overlay", "volume", -1);
+    if (v < -1 || v > 100) v = -1;
+    return { {"volume", v}, {"mute", ov.getb("Overlay", "mute", false)}, {"overlayMin", VOLUME_OVERLAY_MIN} };
+}
+static json volume_set(int pct, bool mute) {
+    if (pct < 0) pct = 0; if (pct > 100) pct = 100;
+    Ini ov(L"EXVSOverlay.ini");
+    ov.set("Overlay", "volume", std::to_string(pct));
+    ov.set("Overlay", "mute", mute ? "1" : "0");
+    if (ov.geti("Overlay", "volume", -1) != pct) return { {"ok", false}, {"error", "Could not write EXVSOverlay.ini"} };
+    log_line("game volume %d%s", pct, mute ? " (muted)" : "");
+    return { {"ok", true}, {"volume", pct}, {"mute", mute} };
+}
 static json steam_get_state();                   // steam.h
+static json cmg_get_state();                     // classmatch.h
+static bool cmg_online();
 static void split_save_state(const json &sp);
 static json get_state() {
     Ini sl(L"SnowLauncher.ini"), cfg(L"config.ini"), card(L"card.ini"), me(L"EXVSLauncher.ini");
@@ -371,7 +397,9 @@ static json get_state() {
     s["split"] = split_get_state(c);
     s["training"] = training_get_state();
     s["replay"] = replay_get_state();
+    s["volume"] = volume_get_state();
     s["steam"] = steam_get_state();
+    s["cmg"] = cmg_get_state();
 
     json kb = json::object();
     const char *kb_secs[][2] = { {"client", "Game_Client_Keyboard"}, {"lm", "Game_LM_Keyboard"} };
@@ -401,12 +429,17 @@ static json get_state() {
         {"iface", me.get("N2N", "Interface", "N2N")}, {"conf", sl.get("AppSettings", "N2N_Conf")} };
 
     bool sc = sl.getb("AppSettings", "StartClient", true), slm = sl.getb("AppSettings", "StartLM", false);
-    s["app"] = { {"mode", sc && slm ? "both" : slm ? "lm" : "client"},
+    // hidden Solo mode (7 clicks on the logo): client + background LiteMonitor on 127.0.0.1, no network adapter needed
+    bool solo_on = me.getb("Launcher", "SoloUnlocked", false);
+    std::string pm = solo_on && me.get("Launcher", "PlayMode") == "solo" ? "solo" : sc && slm ? "both" : slm ? "lm" : "client";
+    s["app"] = { {"mode", pm}, {"solo", solo_on},
                  {"syncMods", me.getb("Launcher", "SyncMods", false)}, {"closeOnPlay", me.getb("Launcher", "CloseOnPlay", false)},
                  {"streamer", me.getb("Launcher", "StreamerMode", false)},
                  {"lang", me.get("Launcher", "Language")},   // "" = follow the Windows language
                  {"autoUpdate", me.getb("Launcher", "CheckUpdates", true)}, {"updatesEnabled", updates_enabled()},
-                 {"autoServer", me.getb("Launcher", "AutoStartServer", false)} };
+                 {"autoServer", me.getb("Launcher", "AutoStartServer", false)},
+                 {"syncReplays", me.getb("Launcher", "SyncGlobalReplays", true)},
+                 {"looseReplays", me.getb("Launcher", "RegisterLooseReplays", false)} };
     {   // Programs
         auto split = [](const std::string &s) {
             json a = json::array(); size_t p = 0;
@@ -534,7 +567,12 @@ static void save_state(const json &s) {
     std::string mode = js(a, "mode", "client");
     sl.set("AppSettings", "StartClient", tf(mode != "lm"));
     sl.set("AppSettings", "StartLM", tf(mode != "client"));
+    me.set("Launcher", "PlayMode", mode == "solo" ? "solo" : "");
+    me.set("Launcher", "SoloUnlocked", tf(jb(a, "solo", false)));
     me.set("Launcher", "SyncMods", tf(jb(a, "syncMods", false)));
+    me.set("Launcher", "SyncGlobalReplays", tf(jb(a, "syncReplays", true)));
+    me.set("Launcher", "RegisterLooseReplays", tf(jb(a, "looseReplays", false)));
+    lmr_set_autoregister(jb(a, "looseReplays", false));
     me.set("Launcher", "CloseOnPlay", tf(jb(a, "closeOnPlay", false)));
     me.set("Launcher", "StreamerMode", tf(jb(a, "streamer", false)));
     if (!js(a, "lang").empty()) me.set("Launcher", "Language", js(a, "lang"));
@@ -764,22 +802,76 @@ static void focus_game(const wchar_t *exe) {
 // ---------------------------------------------------------------------------------------------
 // Play / stop
 // ---------------------------------------------------------------------------------------------
+// Solo mode needs the loader (bngrw.dll) to accept IpAddress=127.0.0.1. Its select-by-address loop tests
+// "adapter->Next != NULL" before looking at each adapter, so the LAST adapter of GetAdaptersAddresses is never
+// checked, and Windows lists the loopback adapter last. Fix: test the adapter itself ("cmp qword [rdi+8],0"
+// -> "test rdi,rdi; nop; nop", same length) at the loop entry and at its end. One backup, bngrw.dll.before_solo.
+// "" = ok (patched now or already), else an error.
+static std::string patch_loader_loopback() {
+    const std::wstring path = path_of(L"bngrw.dll");
+    FILE *f = _wfopen(path.c_str(), L"rb");
+    if (!f) return "bngrw.dll (game loader) not found";
+    std::vector<unsigned char> d;
+    unsigned char buf[65536]; size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), f)) > 0) d.insert(d.end(), buf, buf + n);
+    fclose(f);
+    auto find_all = [&](const std::vector<unsigned char> &pat) {
+        std::vector<size_t> at;
+        for (size_t i = 0; i + pat.size() <= d.size(); i++) if (memcmp(&d[i], pat.data(), pat.size()) == 0) at.push_back(i);
+        return at;
+    };
+    // loop entry: cmp [rdi+8],0 / je end / lea rsi,..     loop end: mov rdi,[rdi+8] / cmp [rdi+8],0 / jne top
+    const std::vector<unsigned char> entry = { 0x48, 0x83, 0x7F, 0x08, 0x00, 0x0F, 0x84 }, entry_fix = { 0x48, 0x85, 0xFF, 0x90, 0x90, 0x0F, 0x84 };
+    const std::vector<unsigned char> tail = { 0x48, 0x8B, 0x7F, 0x08, 0x48, 0x83, 0x7F, 0x08, 0x00, 0x0F, 0x85 },
+                                     tail_fix = { 0x48, 0x8B, 0x7F, 0x08, 0x48, 0x85, 0xFF, 0x90, 0x90, 0x0F, 0x85 };
+    auto e = find_all(entry), t = find_all(tail);
+    if (e.empty() && t.empty() && find_all(entry_fix).size() == 1 && find_all(tail_fix).size() == 1) return "";   // already patched
+    if (e.size() != 1 || t.size() != 1) {
+        log_line("solo: unknown bngrw.dll (entry %zu, tail %zu matches), not patched", e.size(), t.size());
+        return "Solo mode doesn't know this version of bngrw.dll (the game loader)";
+    }
+    const std::wstring bak = path_of(L"bngrw.dll.before_solo");
+    if (!exists(bak) && !CopyFileW(path.c_str(), bak.c_str(), TRUE)) return "Could not back up bngrw.dll";
+    memcpy(&d[e[0]], entry_fix.data(), entry_fix.size());
+    memcpy(&d[t[0]], tail_fix.data(), tail_fix.size());
+    f = _wfopen(path.c_str(), L"wb");
+    if (!f) return "Could not write bngrw.dll (is the game still running?)";
+    bool ok = fwrite(d.data(), 1, d.size(), f) == d.size();
+    ok = fclose(f) == 0 && ok;
+    if (!ok) { CopyFileW(bak.c_str(), path.c_str(), FALSE); return "Could not write bngrw.dll"; }
+    log_line("solo: bngrw.dll patched to also check the last network adapter (loopback); backup bngrw.dll.before_solo");
+    return "";
+}
+
 static std::atomic<bool> g_launching{false};
 static bool game_running() { return !find_procs(CLIENT_EXE, true).empty() || lm_running(); }
 
 static json do_play(const std::string &mode, json state) {
     if (g_launching.exchange(true)) return { {"ok", false}, {"error", "Already starting"} };
     struct Done { ~Done() { g_launching = false; set_busy(""); } } done;
+    // "solo" (hidden): client + a background LiteMonitor, both on 127.0.0.1, so no network adapter, VPN or other PC is needed
+    const bool solo = mode == "solo";
     bool want_client = mode != "lm", want_lm = mode != "client";
     if (want_client && !exists(path_of(CLIENT_EXE))) return { {"ok", false}, {"error", "vsac29_Release.exe not found next to the launcher"} };
-    const std::wstring lm_exe = lm_path();
-    const bool lm_default = lm_is_default();
+    const std::wstring lm_exe = solo ? solo_lm_path() : lm_path();
+    const bool lm_default = !solo && lm_is_default();
+    if (solo && !exists(lm_exe)) return { {"ok", false}, {"error", "Solo mode needs LiteMonitor.exe in the game folder"} };
+    if (solo && cmg_online()) return { {"ok", false}, {"error", "Turn the online mode off first (Online page): Solo plays on this PC only"} };
+    if (solo && !find_procs(CLIENT_EXE, true).empty()) return { {"ok", false}, {"error", "The game is already running"} };
+    if (solo) { std::string err = patch_loader_loopback(); if (!err.empty()) return { {"ok", false}, {"error", err} }; }
     if (want_lm && !exists(lm_exe)) return { {"ok", false}, {"error", narrow(file_name(lm_exe)) + " (Live Monitor program) was not found"} };
     if ((want_client && !find_procs(CLIENT_EXE, true).empty()) || (want_lm && lm_running()))
         return { {"ok", false}, {"error", "The game is already running"} };
     for (wchar_t ch : g_dir) if (ch >= 0x2E80) return { {"ok", false}, {"error", "The game folder path has non-Latin characters; the game can't start from there"} };
 
     write_game_files(state);
+    if (solo) {   // both sides on the loopback adapter (the loader takes IpAddress or InterfaceName, never both)
+        for (const wchar_t *f : { L"config.ini", L"lmnfig.ini" }) {
+            Ini ini(f);
+            ini.set("config", "IpAddress", "127.0.0.1");
+            ini.del("config", "InterfaceName");
+        }
+    }
     log_line("play: %s", mode.c_str());
 
     if (jb(state["app"], "syncMods", false) && exists(path_of(L"EXVSIB_Mod_Manager.exe"))) {
@@ -787,6 +879,14 @@ static json do_play(const std::string &mode, json state) {
         std::wstring cmd = L"\"" + path_of(L"EXVSIB_Mod_Manager.exe") + L"\" --sync";
         DWORD rc = run_hidden_wait(cmd, 10 * 60 * 1000);
         log_line("mod sync exit code %lu", rc);
+    }
+
+    // the game's Live Monitor: its whole REPLAY > GLOBAL list at once (lmreplay.h); a failure only goes to the log
+    if (want_lm && lm_default) lmr_set_autoregister(jb(state["app"], "looseReplays", false));
+    if (want_lm && lm_default && jb(state["app"], "syncReplays", true)) {
+        set_busy("Syncing Global replays…");
+        json r = lmreplay_sync(true);
+        if (!r.value("ok", false) && !r.value("unsupported", false)) log_line("global replay sync before play: %s", r.value("error", "").c_str());
     }
 
     if (jb(state["app"], "autoServer", false) && !server_running()) {
@@ -801,7 +901,9 @@ static json do_play(const std::string &mode, json state) {
         if (lm && !lm_default) {   // another Live Monitor (e.g. LiteMonitor): run it directly; it reads lmnfig.ini from the game folder
             DWORD_PTR et = SHGetFileInfoW(lm_exe.c_str(), 0, NULL, 0, SHGFI_EXETYPE);
             bool console = et && HIWORD(et) == 0;
-            bool ok = start_process(lm_exe, L"", g_dir.substr(0, g_dir.size() - 1), console ? CREATE_NEW_CONSOLE : 0);
+            // Solo: the Live Monitor runs in the background, without a console window
+            bool ok = start_process(lm_exe, L"", g_dir.substr(0, g_dir.size() - 1), console ? (solo ? CREATE_NO_WINDOW : CREATE_NEW_CONSOLE) : 0);
+            if (ok && solo) return true;
             if (ok && !console && !overlay_installed()) watch_window(file_name(lm_exe).c_str(), ji(state["cfg"]["lm"], "window", 9));
             return ok;
         }
@@ -827,6 +929,7 @@ static void stop_game(const std::string &mode = "") {
     if (lm) {
         kill_procs(LM_EXE, true);
         if (!lm_is_default()) kill_at(lm_path());
+        if (mode == "solo" || mode.empty()) kill_at(solo_lm_path());
         kill_procs(L"run_iboost_LM_mode_v4.exe", true);
     }
     log_line("%s closed from the launcher", client && lm ? "game" : client ? "client" : "Live Monitor");
@@ -1216,9 +1319,11 @@ static json pad_state_di(const std::string &name) {
 }
 
 #include "split.h"   // splitscreen (2-4 copies of the game on this PC)
+#include "classmatch.h"   // Class Match G (online mode switch)
 #include "training.h"   // Custom Training (custom VS Training matches, run by the overlay)
 #include "replay.h"   // replays on every machine (M1kou's replay patch, loaded by the overlay)
 #include "cardserver.h"   // card server status chip (local or remote)
+#include "lmreplay.h"   // Global replay sync (whole REPLAY > GLOBAL list of the Live Monitor at once)
 #include "steam.h"   // Add to Steam (non-Steam game shortcut, so Steam Input reaches the launcher)
 
 // ---------------------------------------------------------------------------------------------
@@ -1335,6 +1440,7 @@ static int split_selftest(const wchar_t *dir, const wchar_t *out) {
     int count = std::max(2, std::min(4, ji(st["split"], "players", 2)));
     std::vector<SplitPlayer> pl;
     r["playersError"] = split_players(st, count, pl);
+    for (auto &x : pl) r["serials"].push_back(x.serial);
     std::vector<std::string> ips;
     for (int i = 0; i < count; i++) ips.push_back("192.0.2." + std::to_string(10 + i));
     if (r["playersError"].get<std::string>().empty()) { write_game_files(st); split_write_players(st, pl, ips, 3); }
@@ -1547,7 +1653,17 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     if (argc >= 4 && wcscmp(argv[1], L"--split-selftest") == 0) return split_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--training-test") == 0) return training_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--replay-test") == 0) return replay_selftest(argv[2], argv[3]);
+    if (argc >= 4 && wcscmp(argv[1], L"--volume-test") == 0) {   // --volume-test <game dir> <out.json>: EXVSOverlay.ini volume / mute
+        init_dir(argv[2]);
+        json r; r["before"] = volume_get_state(); r["set"] = volume_set(37, true); r["after"] = volume_get_state();
+        r["clamp"] = volume_set(250, false); r["afterClamp"] = volume_get_state();
+        FILE *f = _wfopen(argv[3], L"wb"); if (!f) return 1;
+        std::string t = r.dump(2); fwrite(t.data(), 1, t.size(), f); fclose(f);
+        return 0;
+    }
+    if (argc >= 4 && wcscmp(argv[1], L"--classmatch-test") == 0) return cmg_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--card-test") == 0) return card_selftest(argv[2], argv[3]);
+    if (argc >= 4 && wcscmp(argv[1], L"--lmreplay-test") == 0) return lmreplay_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--steam-test") == 0) return steam_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--split-helper-test") == 0) {
         // --split-helper-test <game dir> <out.json>: the network helper without the UAC prompt (unelevated, so Windows
@@ -1627,6 +1743,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
                    "  r.display = document.querySelector('#q-display').textContent; r.res = document.querySelector('#q-res').textContent;"
                    "  r.cats = {}; for (const k of CAT_KEYS) { openCat(k); r.cats[k] = CATS[k].custom ? document.querySelectorAll('#ctrl-body .cap').length + ' keys' : rows.map(x => x.el.querySelector('.lbl').textContent + '=' + (x.el.querySelector('.val')?.childNodes[0]?.textContent || x.el.querySelector('.onoff .on')?.textContent || x.el.querySelector('input,select')?.value || '')).join(' | '); }"
                    "  r.mm = { open: !document.querySelector('#mm-open').disabled, status: document.querySelector('#mm-status').textContent };"
+                   "  showPage('online'); document.querySelector('#online-tabs [data-ot=cmg]').click(); await new Promise(f => setTimeout(f, 600));"
+                   "  r.cmg = document.querySelector('[data-ot=cmg].otab').textContent.replace(/\\s+/g, ' ');"
                    "  r.status = await getStatus(0); r.controllers = await listControllers();"
                    "  r.save = await saveState(Object.assign({}, S, {background: null, interfaces: null}));"
                    "  r.playButton = document.querySelector('#play-btn').textContent.trim(); r.hasHost = HAS_HOST;"
@@ -1749,6 +1867,19 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
             if (r.value("ok", false)) last_state["replay"] = replay_get_state();
             return r;
         });
+        async("volumeSet", [&](json a) {   // [0..100, mute]
+            int pct = a.is_array() && !a.empty() && a[0].is_number() ? a[0].get<int>() : 100;
+            bool mute = a.is_array() && a.size() > 1 && a[1].is_boolean() && a[1].get<bool>();
+            json r = volume_set(pct, mute);
+            if (r.value("ok", false)) last_state["volume"] = volume_get_state();
+            return r;
+        });
+        async("cmgState", [](json) { return cmg_get_state(); });
+        async("cmgSet", [](json a) {   // [on, {adapters, mode and Live Monitor program in use}]
+            bool on = a.is_array() && !a.empty() && a[0].is_boolean() && a[0].get<bool>();
+            return cmg_set(on, a.is_array() && a.size() > 1 ? a[1] : json());
+        });
+        async("cmgPort", [](json a) { return cmg_set_port(a.is_array() && !a.empty() && a[0].is_number_integer() ? a[0].get<int>() : -1); });
         async("installOverlay", [](json) { return install_overlay(); });
         async("steamAdd", [&](json) {
             set_busy("Adding to Steam…");
@@ -1773,6 +1904,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
             std::wstring mm = path_of(L"EXVSIB_Mod_Manager.exe");
             if (!exists(mm)) return json({ {"ok", false}, {"error", "EXVSIB_Mod_Manager.exe isn't in the game folder"} });
             return json({ {"ok", start_process(mm, L"", g_dir.substr(0, g_dir.size() - 1))} });
+        });
+        async("syncReplaysNow", [](json) {
+            set_busy("Syncing Global replays…");
+            json r = lmreplay_sync(true);
+            set_busy("");
+            return r;
         });
         async("syncModsNow", [](json) {
             std::wstring mm = path_of(L"EXVSIB_Mod_Manager.exe");
