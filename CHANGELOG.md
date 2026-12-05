@@ -3,6 +3,10 @@
 All notable changes to EXVS Launcher. The release workflow (.github/workflows/build-release.yml) uses the
 section of the released version as the release notes.
 
+## [1.7.1] - 2026-12-04
+- Bundles **EXVS Overlay 1.2.9**: the game no longer closes a couple of minutes after an online match on some PCs
+  (an empty results list read without a check, access violation at `vsac29_Release.exe+0x7C4F10`).
+
 ## [1.7.0] - 2026-12-03
 - Bundles **EXVS Overlay 1.2.8** (Sound tab, Live Monitor downloads, replays to the card server). Game volume needs it.
 - **Global replay sync** (Settings > Gameplay > Replays): when Play starts the game's Live Monitor, the launcher first
