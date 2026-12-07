@@ -34,7 +34,7 @@
 #include "overlay_version.h"   // OVERLAY_BUNDLED_VERSION, generated from ../EXVSOverlay/src/menu.h
 
 using json = nlohmann::json;
-static const char *VERSION = "1.7.1";
+static const char *VERSION = "1.8.0";
 
 // ---------------------------------------------------------------------------------------------
 // strings / paths
@@ -334,6 +334,7 @@ static json training_get_state();                // training.h
 static json replay_get_state();                  // replay.h
 static json lmreplay_sync(bool check_lm);         // lmreplay.h
 static void lmr_set_autoregister(bool on);        // lmreplay.h
+static void replay_set_record_small(bool on);     // replay.h
 
 // Game volume (Settings > Gameplay > Sound): [Overlay] volume / mute of EXVSOverlay.ini. The EXVS Overlay
 // (VOLUME_OVERLAY_MIN or newer) sets the game's Windows audio level from it when the game starts; its Sound tab
@@ -358,6 +359,8 @@ static json steam_get_state();                   // steam.h
 static json cmg_get_state();                     // classmatch.h
 static bool cmg_online();
 static void split_save_state(const json &sp);
+static json profiles_get_state(const json &cfg);             // profiles.h
+static void profiles_save_state(const json &p, const json &cfg);
 static json get_state() {
     Ini sl(L"SnowLauncher.ini"), cfg(L"config.ini"), card(L"card.ini"), me(L"EXVSLauncher.ini");
     bool have_sl = exists(sl.path);
@@ -394,6 +397,7 @@ static json get_state() {
                  {"ipRun", sl.getb("Game_Config", "LM_IpAddressRun", false)}, {"ip", sl.get("Game_Config", "LM_IpAddress")} }},
     };
     s["cfg"] = c;
+    s["profiles"] = profiles_get_state(c);
     s["split"] = split_get_state(c);
     s["training"] = training_get_state();
     s["replay"] = replay_get_state();
@@ -439,7 +443,8 @@ static json get_state() {
                  {"autoUpdate", me.getb("Launcher", "CheckUpdates", true)}, {"updatesEnabled", updates_enabled()},
                  {"autoServer", me.getb("Launcher", "AutoStartServer", false)},
                  {"syncReplays", me.getb("Launcher", "SyncGlobalReplays", true)},
-                 {"looseReplays", me.getb("Launcher", "RegisterLooseReplays", false)} };
+                 {"looseReplays", me.getb("Launcher", "RegisterLooseReplays", false)},
+                 {"smallReplays", me.getb("Launcher", "RecordSmallMatches", false)} };
     {   // Programs
         auto split = [](const std::string &s) {
             json a = json::array(); size_t p = 0;
@@ -562,6 +567,7 @@ static void save_state(const json &s) {
     me.set("N2N", "Interface", js(n, "iface"));
 
     if (s.contains("split") && s["split"].is_object()) split_save_state(s["split"]);
+    if (s.contains("profiles")) profiles_save_state(s["profiles"], c);
 
     const json &a = s.at("app");
     std::string mode = js(a, "mode", "client");
@@ -573,6 +579,8 @@ static void save_state(const json &s) {
     me.set("Launcher", "SyncGlobalReplays", tf(jb(a, "syncReplays", true)));
     me.set("Launcher", "RegisterLooseReplays", tf(jb(a, "looseReplays", false)));
     lmr_set_autoregister(jb(a, "looseReplays", false));
+    me.set("Launcher", "RecordSmallMatches", tf(jb(a, "smallReplays", false)));
+    replay_set_record_small(jb(a, "smallReplays", false));
     me.set("Launcher", "CloseOnPlay", tf(jb(a, "closeOnPlay", false)));
     me.set("Launcher", "StreamerMode", tf(jb(a, "streamer", false)));
     if (!js(a, "lang").empty()) me.set("Launcher", "Language", js(a, "lang"));
@@ -881,6 +889,8 @@ static json do_play(const std::string &mode, json state) {
         log_line("mod sync exit code %lu", rc);
     }
 
+    // 1on1 / CPU matches replays (replay.h): the patch reads its ini at game start
+    if (want_client) replay_set_record_small(jb(state["app"], "smallReplays", false));
     // the game's Live Monitor: its whole REPLAY > GLOBAL list at once (lmreplay.h); a failure only goes to the log
     if (want_lm && lm_default) lmr_set_autoregister(jb(state["app"], "looseReplays", false));
     if (want_lm && lm_default && jb(state["app"], "syncReplays", true)) {
@@ -1325,6 +1335,7 @@ static json pad_state_di(const std::string &name) {
 #include "cardserver.h"   // card server status chip (local or remote)
 #include "lmreplay.h"   // Global replay sync (whole REPLAY > GLOBAL list of the Live Monitor at once)
 #include "steam.h"   // Add to Steam (non-Steam game shortcut, so Steam Input reaches the launcher)
+#include "profiles.h"   // card profiles and card server list
 
 // ---------------------------------------------------------------------------------------------
 // Overlay (embedded EXVS Overlay DLL) and background picture
@@ -1663,6 +1674,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     }
     if (argc >= 4 && wcscmp(argv[1], L"--classmatch-test") == 0) return cmg_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--card-test") == 0) return card_selftest(argv[2], argv[3]);
+    if (argc >= 4 && wcscmp(argv[1], L"--profiles-test") == 0) return profiles_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--lmreplay-test") == 0) return lmreplay_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--steam-test") == 0) return steam_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--split-helper-test") == 0) {

@@ -142,6 +142,10 @@ select option { background: #0b0f19; }
 .quick { display: flex; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
 .quick .q { background: rgba(10,14,24,0.72); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; backdrop-filter: blur(8px); min-width: 160px; cursor: pointer; transition: .15s; }
 .quick .q:hover { border-color: var(--line-strong); background: rgba(16,22,38,0.85); }
+.quick .q { position: relative; }
+.quick .q .q-sw { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--line); background: rgba(47,140,255,0.12); color: var(--text, #dfe8ff); cursor: pointer; font-size: 13px; line-height: 1; padding: 0; }
+.quick .q .q-sw:hover { border-color: #2f8cff; box-shadow: 0 0 10px rgba(47,140,255,0.55); }
+.quick .q:has(.q-sw:not([hidden])) { padding-right: 38px; }
 .quick .q small { display: block; color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 4px; }
 .ov-banner { display: inline-flex; align-items: center; gap: 12px; margin-top: 16px; padding: 8px 10px 8px 14px; border-radius: 10px; max-width: 720px;
   background: rgba(10,14,24,0.8); border: 1px solid rgba(47,140,255,0.45); backdrop-filter: blur(8px); color: #cfd9ee; font-size: 13.5px; }
@@ -429,8 +433,8 @@ body.pad .pad-hint { display: block; }
         <div class="quick">
           <div class="q" data-goto="graphics"><small>Display</small><span id="q-display">—</span></div>
           <div class="q" data-goto="graphics"><small>Resolution</small><span id="q-res">—</span></div>
-          <div class="q" data-goto="account"><small>Card</small><span id="q-card" class="muted">—</span></div>
-          <div class="q" data-goto="account"><small>Server</small><span id="q-server" class="muted">—</span></div>
+          <div class="q" data-goto="account"><small>Card</small><span id="q-card" class="muted">—</span><button class="q-sw" id="q-card-sw" title="Next card" onclick="profNext('card', event)" hidden>⇄</button></div>
+          <div class="q" data-goto="account"><small>Server</small><span id="q-server" class="muted">—</span><button class="q-sw" id="q-server-sw" title="Next server" onclick="profNext('server', event)" hidden>⇄</button></div>
         </div>
         <div class="ov-banner" id="ov-banner" style="display:none">
           <span class="ov-ico">◆</span><span id="ov-text"></span><button class="btn primary" id="ov-btn"></button><button class="ov-x" id="ov-x" title="Hide">✕</button>
@@ -740,7 +744,7 @@ const mock = {
     controller: [{ Enabled: "False", Name: "Wireless Controller", ButtonA: "1", ButtonB: "4", ButtonC: "2", ButtonD: "3", ButtonAB: "6", ButtonBC: "8", ButtonAC: "7", ButtonABC: "12", Coin: "14", Card: "13", Start: "10,5", Test: "9", Service: "15", Kill: "13", TestBool: "True", ServiceBool: "False", KillBool: "False" },
       { Enabled: "False", Name: "Controller (Xbox One For Windows)", ButtonA: "1,5", ButtonB: "4", ButtonC: "2", ButtonD: "3", Coin: "14", Card: "14", Start: "10,11", Test: "9" }],
     n2n: { host: "", community: "", playerName: "Player1", virtualIp: "", dhcp: true, relay: false, noPortForwarding: false, multicast: true, iface: "N2N", conf: "" },
-    app: { mode: "client", syncMods: false, closeOnPlay: false, streamer: false, autoServer: false, syncReplays: true, looseReplays: false },
+    app: { mode: "client", syncMods: false, closeOnPlay: false, streamer: false, autoServer: false, syncReplays: true, looseReplays: false, smallReplays: false },
     programs: { lm: "", lmList: ["LiteMonitor\\LiteMonitor.exe"], lmDefault: "vsac29_Release_LM.exe", server: "", serverList: [], serverAuto: "Server-Infinite\\Server-Infinite.exe", found: { "LiteMonitor\\LiteMonitor.exe": true } },
     interfaces: ["Gundam", "Ethernet", "Wi-Fi", "N2N", "N2N-LM"], background: null,
     split: { players: 2, iface: "Ethernet", resolution: 3, monitor: 0, startLM: true, freePlay: true, monitors: [{ w: 1920, h: 1080, primary: true }, { w: 2560, h: 1440, primary: false }],
@@ -943,6 +947,8 @@ const CATS = {
         return old ? `<p class="warn">${t("Needs the EXVS Overlay {v} or newer: it loads the replay patch inside the game.", { v: min })}</p><button class="btn primary" onclick="installOverlayNow()">${t(ov === "missing" ? "Install overlay" : "Update overlay")}</button>` : ""; },
       get: () => !!(S.replay && S.replay.enabled), set: async v => { const r = await call("replaySet", v); if (r && r.ok === false) { toast(r.error, true); return false; }
         S.replay = Object.assign(S.replay || {}, { enabled: v }); toast(v ? "Replays on every machine: on" : "Replays on every machine: off"); }, noSave: true }),
+    toggle({ label: "1on1 and CPU matches", desc: "With Replays on every machine: also keeps the replay of matches with fewer than 4 human players, like the 1on1 festival rules or a match with a CPU partner. The game itself only records 4-human matches. Matches against the CPU are kept too.",
+      get: () => !!S.app.smallReplays, set: v => S.app.smallReplays = v }),
     toggle({ label: "Loose replays", desc: "Live Monitor only, with Replays on every machine: when it starts, .bin replays copied into the game's replay folders are added to LATEST REPLAYS (STORE). It takes every folder, so the Global and tournament replays show up there too.",
       get: () => !!S.app.looseReplays, set: v => S.app.looseReplays = v }),
     toggle({ label: "Sync Global replays", desc: "When Play starts the game's Live Monitor, it first gets the card server's online replays for REPLAY › GLOBAL, all at once. Without it the Live Monitor downloads them by itself, one every few minutes.",
@@ -963,14 +969,20 @@ const CATS = {
   controls: { title: "Controls", custom: true },
   account: { title: "Account", items: () => [
     { section: "Player card" },
-    { type: "text", label: "Card name", desc: "Your player card (chip ID). Your profile, rank and records are saved on it.", get: () => S.cfg.chipId, set: v => S.cfg.chipId = v.trim() },
-    { type: "password", label: "Access code", desc: "The PIN of your card.", secret: () => S.app.streamer, get: () => S.cfg.accessCode, set: v => S.cfg.accessCode = v.trim() },
+    cycle({ label: "Card profile", type: "select", desc: "The cards you keep in the launcher. Play logs in with the one picked here (also from the Card box of the Play page). Add… makes a new one: then type its card name and access code below.",
+      rerender: true, values: () => profs().cards.map(profCardLabel), get: () => profs().card, set: v => profSelect("card", v), extra: () => profExtra("card") }),
+    { type: "text", label: "Profile name", desc: "Only shown in the launcher, to tell your cards apart.", get: () => profCur("card").Name || "", set: v => { profCur("card").Name = v.trim(); }, rerender: true },
+    { type: "text", label: "Card name", desc: "Your player card (chip ID). Your profile, rank and records are saved on it.", get: () => S.cfg.chipId, set: v => profSetCard("ChipId", v.trim()), rerender: true },
+    { type: "password", label: "Access code", desc: "The PIN of your card.", secret: () => S.app.streamer, get: () => S.cfg.accessCode, set: v => profSetCard("AccessCode", v.trim()) },
     { section: "Server" },
+    cycle({ label: "Saved servers", type: "select", desc: "The card servers you keep in the launcher. Play connects to the one picked here (also from the Server box of the Play page). Add… makes a new one: then set its address below.",
+      rerender: true, values: () => profs().servers.map(profServerLabel), get: () => profs().server, set: v => profSelect("server", v), extra: () => profExtra("server") }),
+    { type: "text", label: "Server name", desc: "Only shown in the launcher, to tell your servers apart.", get: () => profCur("server").Name || "", set: v => { profCur("server").Name = v.trim(); }, rerender: true },
     cycle({ label: "Card server", desc: "Where your card is stored. Custom: type the address your group gave you. Local uses Server.exe on this PC (start it from Online).",
       values: () => ["Custom", "Local · this PC"],
       get: () => /^(https?:\/\/)?(127\.0\.0\.1|localhost)(:28080)?\/?$/i.test(S.cfg.server) ? 1 : 0,
-      set: v => { if (v === 1) S.cfg.server = "127.0.0.1:28080"; else if (/127\.0\.0\.1|localhost/.test(S.cfg.server)) S.cfg.server = ""; } }),
-    { type: "text", label: "Server address", desc: "Exact address written to the game's config.", secret: () => S.app.streamer, get: () => S.cfg.server, set: v => S.cfg.server = v.trim(), rerender: true },
+      set: v => { if (v === 1) S.cfg.server = "127.0.0.1:28080"; else if (/127\.0\.0\.1|localhost/.test(S.cfg.server)) S.cfg.server = ""; profCur("server").Address = S.cfg.server; } }),
+    { type: "text", label: "Server address", desc: "Exact address written to the game's config.", secret: () => S.app.streamer, get: () => S.cfg.server, set: v => { S.cfg.server = v.trim(); profCur("server").Address = S.cfg.server; }, rerender: true },
     { type: "text", label: "Serial", desc: "4 letters or numbers that identify this machine.", get: () => S.cfg.serial, set: v => S.cfg.serial = v.trim().slice(0, 4), maxlength: 4 },
     { type: "text", label: "Cabinet number", desc: "Which cabinet (PCB) of the store this PC is, from 1 to 16, like the test menu's network ID. Every PC on the same Live Monitor needs a different number. In online mode it also sets the game's port (48001 + cabinet − 1). Close the game before changing it.",
       maxlength: 2, digits: true, noSave: true, get: () => String(((S.cmg && S.cmg.netId) || 0) + 1), set: () => {}, commit: v => cabinetCommit(v),
@@ -1062,7 +1074,7 @@ function renderOpts() {
     } else if (it.type === "select") {
       const vals = it.values(), cur = it.get();
       c.innerHTML = `<select>${vals.map((v, i) => `<option value="${i}" ${i === cur ? "selected" : ""}>${esc(t(v))}</option>`).join("")}</select>`;
-      c.querySelector("select").onchange = e => { it.set(+e.target.value); changed(); updateInfo(); };
+      c.querySelector("select").onchange = e => { it.set(+e.target.value); changed(); if (it.rerender) renderOpts(); else updateInfo(); };
     } else if (it.type === "toggle") {
       const on = !!it.get();
       c.innerHTML = `<div class="onoff"><button data-v="0" class="${on ? "" : "on"}">${t("OFF")}</button><button data-v="1" class="${on ? "on" : ""}">${t("ON")}</button></div>`;
@@ -1440,6 +1452,69 @@ function renderOverlayBanner() {
     : t("<b>EXVS Overlay {v}</b> is available: update the one in your game folder.", { v: esc(S.files.overlayVersion) });
   $("#ov-btn").textContent = t(st === "missing" ? "Install" : "Update");
 }
+// ---------------- Card profiles and saved card servers (Settings › Account, Play page boxes; profiles.h)
+// The card / server in use is always S.cfg (chipId, accessCode, server); S.profiles keeps the list and which entry it is.
+function profs() {
+  const p = S.profiles || (S.profiles = { cards: [], card: 0, servers: [], server: 0 });
+  if (!p.cards.length) p.cards.push({ Name: S.cfg.chipId || "Card 1", ChipId: S.cfg.chipId || "", AccessCode: S.cfg.accessCode || "" });
+  if (!p.servers.length) { const a = S.cfg.server || "", h = a.replace(/^[a-z]+:\/\//i, "").replace(/\/+$/, "");
+    p.servers.push({ Name: /127\.0\.0\.1|localhost/i.test(a) ? "Local" : h || "Server 1", Address: a }); }
+  if (!(p.card >= 0 && p.card < p.cards.length)) p.card = 0;
+  if (!(p.server >= 0 && p.server < p.servers.length)) p.server = 0;
+  return p;
+}
+function profCur(k) { const p = profs(); return k === "card" ? p.cards[p.card] : p.servers[p.server]; }
+function profCardLabel(c) { return c.Name || c.ChipId || t("Unnamed card"); }
+function profServerLabel(s) {
+  const a = (s.Address || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
+  return (s.Name || t("Unnamed server")) + (a && !S.app.streamer && a !== s.Name ? `  · ${a}` : "");
+}
+function profSetCard(key, v) {   // Card name / Access code rows: the card in use and its profile
+  const c = profCur("card"), old = c.ChipId;
+  if (key === "ChipId") { S.cfg.chipId = v; if (!c.Name || c.Name === old) c.Name = v; }
+  else S.cfg.accessCode = v;
+  c[key] = v;
+}
+function profSelect(k, v) {
+  const p = profs();
+  if (k === "card") {
+    const c = p.cards[v]; if (!c) return;
+    p.card = v; S.cfg.chipId = c.ChipId || ""; S.cfg.accessCode = c.AccessCode || "";
+  } else {
+    const s = p.servers[v]; if (!s) return;
+    p.server = v; S.cfg.server = s.Address || "";
+  }
+  renderQuick();
+}
+function profExtra(k) {
+  const n = k === "card" ? profs().cards.length : profs().servers.length;
+  return `<div class="acts"><button class="btn primary" onclick="profAdd('${k}')">${t("Add…")}</button>` +
+    (n > 1 ? `<button class="btn danger" onclick="profDelete('${k}')">${t("Delete")}</button>` : "") + `</div>`;
+}
+function profAdd(k) {
+  const p = profs();
+  if (k === "card") { p.cards.push({ Name: "", ChipId: "", AccessCode: "" }); profSelect("card", p.cards.length - 1); }
+  else { p.servers.push({ Name: t("Server {n}", { n: p.servers.length + 1 }), Address: "" }); profSelect("server", p.servers.length - 1); }
+  changed(); renderOpts();
+  toast(k === "card" ? "New card added: type its card name and access code" : "New server added: set its address");
+}
+function profDelete(k) {
+  const p = profs(), list = k === "card" ? p.cards : p.servers;
+  if (list.length < 2) return;
+  const i = k === "card" ? p.card : p.server, name = k === "card" ? profCardLabel(list[i]) : (list[i].Name || "");
+  if (!confirm(t(k === "card" ? "Delete the card profile \"{n}\" from the launcher? The card itself stays on the server." : "Delete the server \"{n}\" from the launcher?", { n: name }))) return;
+  list.splice(i, 1);
+  profSelect(k, Math.max(0, i - 1));
+  changed(); renderOpts();
+}
+function profNext(k, e) {   // Play page: the arrow in the Card / Server box
+  if (e) e.stopPropagation();
+  const p = profs(), n = k === "card" ? p.cards.length : p.servers.length;
+  if (n < 2) return;
+  profSelect(k, ((k === "card" ? p.card : p.server) + 1) % n);
+  changed();
+  toast(k === "card" ? t("Card: {n}", { n: profCardLabel(profCur("card")) }) : t("Server: {n}", { n: profCur("server").Name || "" }));
+}
 // ---------------- Programs (Live Monitor / card server exe lists, Settings › Gameplay)
 function progs() { return S.programs || (S.programs = { lm: "", lmList: [], server: "", serverList: [], found: {} }); }
 function progList(k) { const p = progs(); return p[k + "List"] || (p[k + "List"] = []); }
@@ -1556,6 +1631,10 @@ function renderQuick() {
   const sv = (S.cfg.server || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
   $("#q-server").textContent = !sv ? t("Not set") : S.app.streamer ? t("Hidden (streamer mode)") : sv;
   $("#q-server").className = sv && !S.app.streamer ? "" : "muted";
+  { const p = profs(), cn = p.cards[p.card].Name, sn = p.servers[p.server].Name;
+    if (p.cards.length > 1 && cn && cn !== S.cfg.chipId) $("#q-card").textContent = `${cn} · ${S.cfg.chipId || t("Not set")}`;
+    if (p.servers.length > 1 && sn) $("#q-server").textContent = S.app.streamer || !sv ? `${sn} · ${$("#q-server").textContent}` : sn;
+    $("#q-card-sw").hidden = p.cards.length < 2; $("#q-server-sw").hidden = p.servers.length < 2; }
   for (const b of $$("#mode-seg button")) b.classList.toggle("on", b.dataset.mode === S.app.mode);
   $('#mode-seg button[data-mode="solo"]').hidden = !S.app.solo;
 }

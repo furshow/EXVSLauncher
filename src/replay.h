@@ -43,6 +43,16 @@ static json replay_set(bool on) {
     return { {"ok", true}, {"enabled", on} };
 }
 
+// "1on1 and CPU matches" setting (Launcher/RecordSmallMatches, off by default) = the patch's RecordCpuMatch: records
+// matches with fewer than 4 human players too (1on1 festival rules, a CPU partner), lifting both the game's own
+// 4-human check (SLOTCOUNT_EQ2) and the patch's. Written on save and before Play (the patch reads its ini at game start).
+static void replay_set_record_small(bool on) {
+    std::wstring ini = replay_dir() + L"xinputPatchConfig.ini";
+    if (!exists(ini) || (GetPrivateProfileIntW(L"Replay", L"RecordCpuMatch", 0, ini.c_str()) != 0) == on) return;
+    if (WritePrivateProfileStringW(L"Replay", L"RecordCpuMatch", on ? L"1" : L"0", ini.c_str()))
+        log_line("replay patch: RecordCpuMatch %s", on ? "on" : "off");
+}
+
 // --replay-test <game dir> <out.json>: on, edited config kept, off, on again; starts nothing
 static int replay_selftest(const wchar_t *dir, const wchar_t *out) {
     init_dir(dir);
@@ -68,6 +78,11 @@ static int replay_selftest(const wchar_t *dir, const wchar_t *out) {
     r["autoRegShipped"] = autoreg();
     lmr_set_autoregister(true);  r["autoRegOn"] = autoreg();
     lmr_set_autoregister(false); r["autoRegOff"] = autoreg();
+    // 1on1 / CPU matches: off in the shipped config, then on and off again
+    auto small = [] { return (int)GetPrivateProfileIntW(L"Replay", L"RecordCpuMatch", -1, (replay_dir() + L"xinputPatchConfig.ini").c_str()); };
+    r["smallShipped"] = small();
+    replay_set_record_small(true);  r["smallOn"] = small();
+    replay_set_record_small(false); r["smallOff"] = small();
     FILE *f = _wfopen(out, L"wb"); if (!f) return 1;
     std::string s = r.dump(2); fwrite(s.data(), 1, s.size(), f); fclose(f);
     return 0;
