@@ -3,7 +3,7 @@
 All notable changes to EXVS Launcher. The release workflow (.github/workflows/build-release.yml) uses the
 section of the released version as the release notes.
 
-## [Unreleased]
+## [1.8.0] - 2026-12-07
 - Bundles **EXVS Overlay 1.3.1** (adaptive online input delay, delay from ping).
 - **1on1 and CPU matches** (Settings > Gameplay > Replays, off by default): with Replays on every machine, also keeps
   the replay of matches with fewer than 4 human players, such as the 1on1 festival rules or a match with a CPU
