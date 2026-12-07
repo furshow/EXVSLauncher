@@ -358,6 +358,8 @@ static json steam_get_state();                   // steam.h
 static json cmg_get_state();                     // classmatch.h
 static bool cmg_online();
 static void split_save_state(const json &sp);
+static json profiles_get_state(const json &cfg);             // profiles.h
+static void profiles_save_state(const json &p, const json &cfg);
 static json get_state() {
     Ini sl(L"SnowLauncher.ini"), cfg(L"config.ini"), card(L"card.ini"), me(L"EXVSLauncher.ini");
     bool have_sl = exists(sl.path);
@@ -394,6 +396,7 @@ static json get_state() {
                  {"ipRun", sl.getb("Game_Config", "LM_IpAddressRun", false)}, {"ip", sl.get("Game_Config", "LM_IpAddress")} }},
     };
     s["cfg"] = c;
+    s["profiles"] = profiles_get_state(c);
     s["split"] = split_get_state(c);
     s["training"] = training_get_state();
     s["replay"] = replay_get_state();
@@ -562,6 +565,7 @@ static void save_state(const json &s) {
     me.set("N2N", "Interface", js(n, "iface"));
 
     if (s.contains("split") && s["split"].is_object()) split_save_state(s["split"]);
+    if (s.contains("profiles")) profiles_save_state(s["profiles"], c);
 
     const json &a = s.at("app");
     std::string mode = js(a, "mode", "client");
@@ -1325,6 +1329,7 @@ static json pad_state_di(const std::string &name) {
 #include "cardserver.h"   // card server status chip (local or remote)
 #include "lmreplay.h"   // Global replay sync (whole REPLAY > GLOBAL list of the Live Monitor at once)
 #include "steam.h"   // Add to Steam (non-Steam game shortcut, so Steam Input reaches the launcher)
+#include "profiles.h"   // card profiles and card server list
 
 // ---------------------------------------------------------------------------------------------
 // Overlay (embedded EXVS Overlay DLL) and background picture
@@ -1663,6 +1668,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     }
     if (argc >= 4 && wcscmp(argv[1], L"--classmatch-test") == 0) return cmg_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--card-test") == 0) return card_selftest(argv[2], argv[3]);
+    if (argc >= 4 && wcscmp(argv[1], L"--profiles-test") == 0) return profiles_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--lmreplay-test") == 0) return lmreplay_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--steam-test") == 0) return steam_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--split-helper-test") == 0) {

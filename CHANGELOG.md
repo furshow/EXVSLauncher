@@ -3,6 +3,14 @@
 All notable changes to EXVS Launcher. The release workflow (.github/workflows/build-release.yml) uses the
 section of the released version as the release notes.
 
+## [Unreleased]
+- **Card profiles** (Settings > Account > Player card): keep several cards (card name + access code) and pick the one
+  Play logs in with; Add, rename (Profile name) and Delete. The card in use stays in SnowLauncher.ini and card.ini as
+  before; the list is in EXVSLauncher.ini [Cards]. The card you had becomes the first profile.
+- **Saved card servers** (Settings > Account > Server): keep several card server addresses with a name and pick the
+  one Play connects to; list in EXVSLauncher.ini [Servers], the current server becomes the first entry.
+- Play page: the Card and Server boxes get a switch button (⇄) to go to the next card / server when there are several.
+
 ## [1.7.1] - 2026-12-04
 - Bundles **EXVS Overlay 1.2.9**: the game no longer closes a couple of minutes after an online match on some PCs
   (an empty results list read without a check, access violation at `vsac29_Release.exe+0x7C4F10`).
