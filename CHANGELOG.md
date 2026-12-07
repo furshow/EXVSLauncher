@@ -4,6 +4,7 @@ All notable changes to EXVS Launcher. The release workflow (.github/workflows/bu
 section of the released version as the release notes.
 
 ## [Unreleased]
+- Bundles **EXVS Overlay 1.3.1** (adaptive online input delay, delay from ping).
 - **Card profiles** (Settings > Account > Player card): keep several cards (card name + access code) and pick the one
   Play logs in with; Add, rename (Profile name) and Delete. The card in use stays in SnowLauncher.ini and card.ini as
   before; the list is in EXVSLauncher.ini [Cards]. The card you had becomes the first profile.
