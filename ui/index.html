@@ -76,6 +76,17 @@ h2 { font: 600 13px var(--head); text-transform: uppercase; letter-spacing: 1.6p
 .cmg-serial code { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 9px; background: #0b0f19; border: 1px solid var(--line-strong); font: 600 14px Consolas, monospace; letter-spacing: 1px; user-select: text; }
 .cmg-warn { margin: 0 0 16px; padding: 11px 14px; border-radius: var(--radius); border: 1px solid rgba(255,181,71,0.4); background: rgba(255,181,71,0.08); color: #ffd595; font-size: 12.5px; }
 .cmg-warn[hidden] { display: none; }
+.lv-list { display: grid; gap: 10px; }
+.lv-row { display: flex; align-items: center; gap: 14px; }
+.lv-row .vs { flex: 1; min-width: 0; }
+.lv-row .vs b { color: var(--accent); margin: 0 8px; font-size: 12px; }
+.lv-row .sd { font-weight: 600; }
+.lv-row .meta { font-size: 12px; color: var(--muted, #8a94a8); margin-top: 3px; }
+.lv-row.on { border-color: var(--accent); box-shadow: 0 0 22px rgba(47,140,255,0.18); }
+.lv-watching { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; border-color: var(--accent); }
+.lv-watching > div { flex: 1; }
+.lv-watching[hidden] { display: none; }
+.lv-empty { padding: 26px; text-align: center; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 18px 8px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 40px; padding: 4px 0 10px; }
@@ -523,7 +534,7 @@ body.pad .pad-hint { display: block; }
     <section class="page" id="page-online">
       <h1>Online</h1>
       <p class="sub">Play with friends over a VPN, a LAN or the N2N virtual LAN, and run the local card server for offline play.</p>
-      <div class="cats" id="online-tabs" style="margin:0 0 18px"><button data-ot="lan" class="on">VPN / LAN</button><button data-ot="n2n">N2N</button><button data-ot="cmg">Online</button></div>
+      <div class="cats" id="online-tabs" style="margin:0 0 18px"><button data-ot="lan" class="on">VPN / LAN</button><button data-ot="n2n">N2N</button><button data-ot="cmg">Online</button><button data-ot="live">Live</button></div>
       <div class="otab" data-ot="lan">
         <div class="vpn-steps">
           <div class="st"><b>1</b><div><strong>Connect your VPN</strong><span>Radmin VPN, ZeroTier, Hamachi, Tailscale… or just your LAN.</span></div></div>
@@ -602,6 +613,23 @@ body.pad .pad-hint { display: block; }
           </div>
         </div>
         <p class="muted" style="margin:14px 2px 0;font-size:12.5px">Two PCs in the same house: only one of them runs the Live Monitor. Set the other one to Client on the Play page.</p>
+      </div>
+      <div class="otab" data-ot="live" hidden>
+        <div class="net-card cmg-hero" id="lv-hero">
+          <div class="net-head"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4M10 9l4 2-4 2z"/></svg></div>
+            <div><div class="tt"><span>Live battles</span> <span class="pill off" id="lv-pill"></span></div><div class="ds">Battles being played on your card server right now. Watch one on this PC's Live Monitor, with the game's own LIVE MONITOR screen (a few seconds behind).</div></div></div>
+          <button class="btn big" id="lv-refresh">Refresh</button>
+        </div>
+        <p class="cmg-warn" id="lv-warn" hidden></p>
+        <div id="lv-watching" class="net-card lv-watching" hidden>
+          <div><strong>Watching a battle</strong><div class="ds">Close the Live Monitor window, or press Stop, when you are done.</div></div>
+          <button class="btn danger" id="lv-stop">Stop</button>
+        </div>
+        <div id="lv-list" class="lv-list"></div>
+        <div class="net-card" style="margin-top:16px">
+          <div class="row" style="padding:0"><label>Share my battles live<span class="hint">Others on your card server can watch your battles while you play. Needs Client + LM with LiteMonitor (Online mode does it).</span></label>
+            <div class="ctl"><label class="switch"><input type="checkbox" id="lv-share"><span></span></label></div></div>
+        </div>
       </div>
     </section>
 
@@ -704,7 +732,7 @@ function t(s, vars) {
   return r;
 }
 window.__i18nMissing = lang => [...I18N_SEEN].filter(k => !(window.I18N && I18N[lang] && I18N[lang][k]) && /[A-Za-z]{2}/.test(k));
-const NO_I18N = "script, style, #cmg-pill, #cmg-toggle, #cmg-warn, #cmg-serial, #cmg-iface, #cmg-port, #sp-players, #sp-preview, #sp-mon, #sp-iface, #sp-monitor, #sp-res, #sp-busy, #sp-left-text, #sp-pill, #sp-start, #sp-ov-btn, #opts, #info, #cats, #ctrl-body, #n2n-log, .iface-sel, #q-display, #q-res, #q-card, #q-server, #cr-ver, .cr-name, #ov-text, #up-text, #upd-title, #upd-ver, #upd-notes, #toast, #tr-field, #tr-grid, #tr-costs, #tr-status, #tr-pill, #tr-pick-title, #tr-lic-text, #tr-ov-text, #tr-ov-btn, svg";
+const NO_I18N = "script, style, #lv-pill, #lv-warn, #lv-list, #cmg-pill,#cmg-toggle, #cmg-warn, #cmg-serial, #cmg-iface, #cmg-port, #sp-players, #sp-preview, #sp-mon, #sp-iface, #sp-monitor, #sp-res, #sp-busy, #sp-left-text, #sp-pill, #sp-start, #sp-ov-btn, #opts, #info, #cats, #ctrl-body, #n2n-log, .iface-sel, #q-display, #q-res, #q-card, #q-server, #cr-ver, .cr-name, #ov-text, #up-text, #upd-title, #upd-ver, #upd-notes, #toast, #tr-field, #tr-grid, #tr-costs, #tr-status, #tr-pill, #tr-pick-title, #tr-lic-text, #tr-ov-text, #tr-ov-btn, svg";
 function translateStatic() {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -788,6 +816,13 @@ async function call(name, ...args) {
       if (args[0]) { mock.cmgBefore = args[1]; return { ok: true, state: Object.assign({}, c), lmExe: "LiteMonitor.exe" }; }
       const b = mock.cmgBefore; mock.cmgBefore = null; return { ok: true, state: Object.assign({}, c), restore: b || null }; }
     case "cmgPort": mock.state.cmg.netId = args[0]; return { ok: true, state: Object.assign({}, mock.state.cmg) };
+    case "spectList": { const now = Math.floor(Date.now() / 1000), pl = (n, c) => ({ id: 1, name: n, prestige: 0, level: 50, soloClass: c, teamClass: c });
+      return { ok: true, now, watching: mock.watching || null, others: [{ id: "9f3ab2c41d07", room: 0, since: now - 50, seconds: 50, ended: false, bytes: 1 }],
+        playing: [{ room: 12, world: "13", kind: "class", since: now - 95, bracket: false, live: "261170faeb70",
+          sides: [{ humans: 2, cpu: false, players: [pl("Furshow", 5), pl("Roga", 4)] }, { humans: 1, cpu: true, players: [pl("RIBO", 3)] }] }] }; }
+    case "spectWatch": mock.watching = args[0]; return { ok: true };
+    case "spectStop": mock.watching = null; return { ok: true };
+    case "spectShare": if (typeof args[0] === "boolean") mock.share = args[0]; return { ok: true, on: !!mock.share, lite: true };
     case "padState": { const ph = Math.floor(performance.now() / 600) % 8; return { connected: true, buttons: [ph + 1], pov: ph * 45, x: 0, y: 0 }; }
     case "splitPads": { const ph = Math.floor(performance.now() / 900) % 4; return { xinput: [0, 1, 2, 3].map(i => ({ slot: i, connected: i < 2, pressed: i === ph && i < 2 })), devices: [{ id: "hid:mock-dualsense-1", name: "DualSense Wireless Controller", label: "DualSense Wireless Controller #1", pressed: ph === 2 }, { id: "hid:mock-dualsense-2", name: "DualSense Wireless Controller", label: "DualSense Wireless Controller #2", pressed: ph === 3 }] }; }
     case "trainingNpcs": return fetch("../../ui/training_npcs.json").then(r => r.json()).catch(() => []);
@@ -1822,6 +1857,64 @@ async function cabinetCommit(text) {
   else { S.cmg = r.state; toast(t("Cabinet {n} saved", { n })); }
   redraw();
 }
+// ================================================================ online: Live battles (watch a battle of the card server)
+let lvTimer = null, lvBusy = false, lvLast = null;
+const LV_KINDS = { event: "Event", festival: "Festival", shop: "Shop", oneonone: "1 on 1", partner: "Team", class: "Class Match", free: "Free" };
+function lvSide(s) {
+  const names = (s.players || []).map(p => p.name ? esc(p.name) : esc(t("Unknown player")));
+  for (let i = names.length; i < (s.humans || 0); i++) names.push(esc(t("Unknown player")));
+  if (s.cpu) names.push("CPU");
+  return names.join(" &amp; ") || "CPU";
+}
+function lvAgo(now, since, secs) {
+  const s = secs != null ? secs : Math.max(0, (now || Math.floor(Date.now() / 1000)) - since);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+function renderLive() {
+  const r = lvLast, list = $("#lv-list"), watching = r && r.watching;
+  const n = r && r.ok ? r.playing.length + r.others.length : 0;
+  const pill = $("#lv-pill"); pill.textContent = r && r.ok ? t("{n} live", { n }) : t("Off"); pill.className = "pill" + (n ? "" : " off");
+  $("#lv-warn").textContent = r && !r.ok ? t(r.error || "Could not reach the card server") : ""; $("#lv-warn").hidden = !(r && !r.ok);
+  $("#lv-watching").hidden = !watching;
+  if (!r || !r.ok) { list.innerHTML = ""; return; }
+  const row = (id, title, meta) => `<div class="net-card lv-row${watching === id ? " on" : ""}"><div class="vs">${title}<div class="meta">${meta}</div></div>
+    <button class="btn primary" data-watch="${esc(id)}"${watching || lvBusy ? " disabled" : ""}>${esc(t(watching === id ? "Watching" : "Watch"))}</button></div>`;
+  const rows = r.playing.map(p => row(p.live, `<span class="sd">${lvSide(p.sides[0])}</span><b>VS</b><span class="sd">${lvSide(p.sides[1])}</span>`,
+      `${esc(t(LV_KINDS[p.kind] || "Online"))}${p.bracket ? " · " + esc(t("Tournament")) : ""} · ${lvAgo(r.now, p.since)}`))
+    .concat(r.others.map(o => row(o.id, `<span class="sd">${esc(t("Battle"))} ${esc(o.id.slice(0, 4).toUpperCase())}</span>`,
+      `${esc(t(o.ended ? "Just ended (replay from the start)" : "In-store / LAN"))} · ${lvAgo(r.now, o.since, o.seconds)}`)));
+  list.innerHTML = rows.length ? rows.join("") : `<div class="net-card lv-empty muted">${esc(t("Nobody is sharing a battle right now."))}</div>`;
+  for (const b of list.querySelectorAll("[data-watch]")) b.onclick = () => lvWatch(b.dataset.watch);
+}
+async function lvRefresh() {
+  if (!S) return;
+  lvLast = await call("spectList");
+  renderLive();
+  const sh = await call("spectShare");
+  if (sh) $("#lv-share").checked = !!sh.on;
+}
+function lvAuto(on) {   // every 5 s while the tab is open
+  clearInterval(lvTimer); lvTimer = null;
+  if (on) { lvRefresh(); lvTimer = setInterval(() => { if ($('#online-tabs [data-ot="live"]').classList.contains("on") && $("#page-online").classList.contains("active")) lvRefresh(); else lvAuto(false); }, 5000); }
+}
+async function lvWatch(id) {
+  if (lvBusy) return;
+  lvBusy = true; renderLive();
+  try {
+    const r = await call("spectWatch", id);
+    if (!r || r.ok === false) toast((r && r.error) || "Could not start watching", true);
+    else toast("Opening the Live Monitor: the battle starts in a few seconds");
+  } finally { lvBusy = false; await lvRefresh(); }
+}
+$("#lv-refresh").onclick = () => lvRefresh();
+$("#lv-stop").onclick = async () => { await call("spectStop"); toast("Stopped watching"); lvRefresh(); };
+$("#lv-share").onchange = async e => {
+  const r = await call("spectShare", e.target.checked);
+  if (!r || r.ok === false) { toast((r && r.error) || "Could not change it", true); e.target.checked = !e.target.checked; return; }
+  e.target.checked = !!r.on;
+  toast(r.on ? "Your battles are shared live (from your next game start)" : "Your battles are no longer shared");
+};
+
 $("#cmg-copy").onclick = () => copySerial(S.cfg.serial);
 async function copySerial(serial) {   // the 4 characters of config.ini
   const text = CMG_SERIAL_PREFIX + (serial || "").trim();
@@ -2395,6 +2488,7 @@ requestAnimationFrame(padLoop);
   for (const b of $$("#online-tabs button")) b.onclick = () => {
     $$("#online-tabs button").forEach(x => x.classList.toggle("on", x === b));
     $$(".otab").forEach(p => p.hidden = p.dataset.ot !== b.dataset.ot);
+    lvAuto(b.dataset.ot === "live");
   };
   for (const sw of $$("[data-iprun]")) {   // the fixed-IP box is only editable while its switch is on
     const box = $(`[data-ipbox="${sw.dataset.iprun}"]`), sync = () => box.classList.toggle("open", sw.checked);

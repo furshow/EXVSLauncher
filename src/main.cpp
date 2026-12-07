@@ -1334,6 +1334,7 @@ static json pad_state_di(const std::string &name) {
 #include "replay.h"   // replays on every machine (M1kou's replay patch, loaded by the overlay)
 #include "cardserver.h"   // card server status chip (local or remote)
 #include "lmreplay.h"   // Global replay sync (whole REPLAY > GLOBAL list of the Live Monitor at once)
+#include "spectate.h"   // Live battles: watch a battle of the card server on this PC's Live Monitor
 #include "steam.h"   // Add to Steam (non-Steam game shortcut, so Steam Input reaches the launcher)
 #include "profiles.h"   // card profiles and card server list
 
@@ -1934,6 +1935,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
             return rc == 0 ? json({ {"ok", true} }) : json({ {"ok", false}, {"error", "Mod sync failed (code " + std::to_string(rc) + ")"} });
         });
         w.bind("openFolder",[](const std::string &) { ShellExecuteW(NULL, L"open", g_dir.c_str(), NULL, NULL, SW_SHOWNORMAL); return std::string("{}"); });
+
+        // Live battles (spectate.h)
+        async("spectList", [](json) { return spect_list(); });
+        async("spectWatch", [](json a) { return spect_watch(a.is_array() && !a.empty() && a[0].is_string() ? a[0].get<std::string>() : ""); });
+        async("spectStop", [](json) { return spect_stop(); });
+        async("spectShare", [](json a) { return a.is_array() && !a.empty() && a[0].is_boolean() ? spect_share_set(a[0].get<bool>()) : spect_share_state(); });
+        if (exists(spect_marker()) && find_procs(LM_EXE, true).empty()) spect_cleanup("left over from the last run");
 
         card_start();
         w.set_html(UI_HTML);
