@@ -748,6 +748,7 @@
     // online: Live battles (spectate)
     ["Live", "En vivo", "直播", "ライブ"],
     ["Live battles", "Batallas en vivo", "直播对战", "ライブ対戦"],
+    ["Watch battles of your card server as they happen, or share yours.", "Mira las batallas de tu servidor de tarjetas mientras se juegan, o comparte las tuyas.", "观看卡片服务器上正在进行的对战，或分享你自己的对战。", "カードサーバーの対戦をリアルタイムで観戦、または自分の対戦を共有できます。"],
     ["Battles being played on your card server right now. Watch one on this PC's Live Monitor, with the game's own LIVE MONITOR screen (a few seconds behind).", "Batallas que se están jugando ahora en tu servidor de tarjetas. Mira una en el Live Monitor de esta PC, con la pantalla LIVE MONITOR del propio juego (unos segundos de retraso).", "你的卡片服务器上正在进行的对战。用本机的直播监视器观看，使用游戏自带的 LIVE MONITOR 画面（延迟几秒）。", "カードサーバーで今行われている対戦。このPCのライブモニターで、ゲーム本来の LIVE MONITOR 画面で観戦できます（数秒遅れ）。"],
     ["Watching a battle", "Viendo una batalla", "正在观战", "観戦中"],
     ["Close the Live Monitor window, or press Stop, when you are done.", "Cierra la ventana del Live Monitor, o pulsa Detener, cuando termines.", "看完后关闭直播监视器窗口，或点击停止。", "終わったらライブモニターを閉じるか、停止を押してください。"],
