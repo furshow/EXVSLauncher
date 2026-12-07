@@ -334,6 +334,7 @@ static json training_get_state();                // training.h
 static json replay_get_state();                  // replay.h
 static json lmreplay_sync(bool check_lm);         // lmreplay.h
 static void lmr_set_autoregister(bool on);        // lmreplay.h
+static void replay_set_record_small(bool on);     // replay.h
 
 // Game volume (Settings > Gameplay > Sound): [Overlay] volume / mute of EXVSOverlay.ini. The EXVS Overlay
 // (VOLUME_OVERLAY_MIN or newer) sets the game's Windows audio level from it when the game starts; its Sound tab
@@ -442,7 +443,8 @@ static json get_state() {
                  {"autoUpdate", me.getb("Launcher", "CheckUpdates", true)}, {"updatesEnabled", updates_enabled()},
                  {"autoServer", me.getb("Launcher", "AutoStartServer", false)},
                  {"syncReplays", me.getb("Launcher", "SyncGlobalReplays", true)},
-                 {"looseReplays", me.getb("Launcher", "RegisterLooseReplays", false)} };
+                 {"looseReplays", me.getb("Launcher", "RegisterLooseReplays", false)},
+                 {"smallReplays", me.getb("Launcher", "RecordSmallMatches", false)} };
     {   // Programs
         auto split = [](const std::string &s) {
             json a = json::array(); size_t p = 0;
@@ -577,6 +579,8 @@ static void save_state(const json &s) {
     me.set("Launcher", "SyncGlobalReplays", tf(jb(a, "syncReplays", true)));
     me.set("Launcher", "RegisterLooseReplays", tf(jb(a, "looseReplays", false)));
     lmr_set_autoregister(jb(a, "looseReplays", false));
+    me.set("Launcher", "RecordSmallMatches", tf(jb(a, "smallReplays", false)));
+    replay_set_record_small(jb(a, "smallReplays", false));
     me.set("Launcher", "CloseOnPlay", tf(jb(a, "closeOnPlay", false)));
     me.set("Launcher", "StreamerMode", tf(jb(a, "streamer", false)));
     if (!js(a, "lang").empty()) me.set("Launcher", "Language", js(a, "lang"));
@@ -885,6 +889,8 @@ static json do_play(const std::string &mode, json state) {
         log_line("mod sync exit code %lu", rc);
     }
 
+    // 1on1 / CPU matches replays (replay.h): the patch reads its ini at game start
+    if (want_client) replay_set_record_small(jb(state["app"], "smallReplays", false));
     // the game's Live Monitor: its whole REPLAY > GLOBAL list at once (lmreplay.h); a failure only goes to the log
     if (want_lm && lm_default) lmr_set_autoregister(jb(state["app"], "looseReplays", false));
     if (want_lm && lm_default && jb(state["app"], "syncReplays", true)) {

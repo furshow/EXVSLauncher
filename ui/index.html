@@ -744,7 +744,7 @@ const mock = {
     controller: [{ Enabled: "False", Name: "Wireless Controller", ButtonA: "1", ButtonB: "4", ButtonC: "2", ButtonD: "3", ButtonAB: "6", ButtonBC: "8", ButtonAC: "7", ButtonABC: "12", Coin: "14", Card: "13", Start: "10,5", Test: "9", Service: "15", Kill: "13", TestBool: "True", ServiceBool: "False", KillBool: "False" },
       { Enabled: "False", Name: "Controller (Xbox One For Windows)", ButtonA: "1,5", ButtonB: "4", ButtonC: "2", ButtonD: "3", Coin: "14", Card: "14", Start: "10,11", Test: "9" }],
     n2n: { host: "", community: "", playerName: "Player1", virtualIp: "", dhcp: true, relay: false, noPortForwarding: false, multicast: true, iface: "N2N", conf: "" },
-    app: { mode: "client", syncMods: false, closeOnPlay: false, streamer: false, autoServer: false, syncReplays: true, looseReplays: false },
+    app: { mode: "client", syncMods: false, closeOnPlay: false, streamer: false, autoServer: false, syncReplays: true, looseReplays: false, smallReplays: false },
     programs: { lm: "", lmList: ["LiteMonitor\\LiteMonitor.exe"], lmDefault: "vsac29_Release_LM.exe", server: "", serverList: [], serverAuto: "Server-Infinite\\Server-Infinite.exe", found: { "LiteMonitor\\LiteMonitor.exe": true } },
     interfaces: ["Gundam", "Ethernet", "Wi-Fi", "N2N", "N2N-LM"], background: null,
     split: { players: 2, iface: "Ethernet", resolution: 3, monitor: 0, startLM: true, freePlay: true, monitors: [{ w: 1920, h: 1080, primary: true }, { w: 2560, h: 1440, primary: false }],
@@ -947,6 +947,8 @@ const CATS = {
         return old ? `<p class="warn">${t("Needs the EXVS Overlay {v} or newer: it loads the replay patch inside the game.", { v: min })}</p><button class="btn primary" onclick="installOverlayNow()">${t(ov === "missing" ? "Install overlay" : "Update overlay")}</button>` : ""; },
       get: () => !!(S.replay && S.replay.enabled), set: async v => { const r = await call("replaySet", v); if (r && r.ok === false) { toast(r.error, true); return false; }
         S.replay = Object.assign(S.replay || {}, { enabled: v }); toast(v ? "Replays on every machine: on" : "Replays on every machine: off"); }, noSave: true }),
+    toggle({ label: "1on1 and CPU matches", desc: "With Replays on every machine: also keeps the replay of matches with fewer than 4 human players, like the 1on1 festival rules or a match with a CPU partner. The game itself only records 4-human matches. Matches against the CPU are kept too.",
+      get: () => !!S.app.smallReplays, set: v => S.app.smallReplays = v }),
     toggle({ label: "Loose replays", desc: "Live Monitor only, with Replays on every machine: when it starts, .bin replays copied into the game's replay folders are added to LATEST REPLAYS (STORE). It takes every folder, so the Global and tournament replays show up there too.",
       get: () => !!S.app.looseReplays, set: v => S.app.looseReplays = v }),
     toggle({ label: "Sync Global replays", desc: "When Play starts the game's Live Monitor, it first gets the card server's online replays for REPLAY › GLOBAL, all at once. Without it the Live Monitor downloads them by itself, one every few minutes.",

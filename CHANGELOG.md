@@ -5,6 +5,9 @@ section of the released version as the release notes.
 
 ## [Unreleased]
 - Bundles **EXVS Overlay 1.3.1** (adaptive online input delay, delay from ping).
+- **1on1 and CPU matches** (Settings > Gameplay > Replays, off by default): with Replays on every machine, also keeps
+  the replay of matches with fewer than 4 human players, such as the 1on1 festival rules or a match with a CPU
+  partner (the game only records 4-human matches). Writes M1kou's patch `RecordCpuMatch` on save and before Play.
 - **Card profiles** (Settings > Account > Player card): keep several cards (card name + access code) and pick the one
   Play logs in with; Add, rename (Profile name) and Delete. The card in use stays in SnowLauncher.ini and card.ini as
   before; the list is in EXVSLauncher.ini [Cards]. The card you had becomes the first profile.
