@@ -114,7 +114,12 @@ static json spect_watch(const std::string &id) {
     // the Live Monitor's adapter (the game loader reads it from lmnfig.ini too)
     Ini lm(L"lmnfig.ini");
     std::string ip = lm.get("config", "IpAddress"), iface = lm.get("config", "InterfaceName");
-    if (ip.empty() && iface.empty()) return { {"ok", false}, {"error", "Choose the Live Monitor's adapter first (VPN / LAN)"} };
+    if (ip.empty() && iface.empty()) {   // Online mode leaves lmnfig without one: the launcher's LM adapter, else the internet one
+        Ini sl(L"SnowLauncher.ini");
+        iface = trim(sl.get("Game_Config", "LM_InterfaceName"));
+        if (iface.empty()) iface = cmg_internet_iface();
+    }
+    if (ip.empty() && iface.empty()) return { {"ok", false}, {"error", "No network adapter found for the Live Monitor: choose one in Online › VPN / LAN"} };
     CreateDirectoryW(spect_dir().c_str(), NULL);
     std::string cfg = "[config]\r\n" + (ip.empty() ? "InterfaceName=" + iface : "IpAddress=" + ip) + "\r\n"
         "RudpPort=48090\r\nDiscoverPort=49090\r\n"
