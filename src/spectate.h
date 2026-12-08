@@ -62,6 +62,9 @@ static void spect_cleanup(const char *why) {
     std::lock_guard<std::mutex> l(g_spect_mx);
     if (!g_spect_on && !exists(spect_marker())) return;
     kill_at(spect_lite());
+    std::vector<unsigned char> mk;   // Watch added InterfaceName to lmnfig.ini for the loader: take it out again
+    if (read_file(spect_marker(), mk) && std::string(mk.begin(), mk.end()).find("netkey") != std::string::npos)
+        ini_put_net_key(path_of(L"lmnfig.ini"), NULL, "");
     std::string err = spect_set_type(0);
     if (!err.empty()) log_line("spectate: could not put the Live Monitor back to main: %s", err.c_str());
     DeleteFileW(spect_marker().c_str());
@@ -114,7 +117,8 @@ static json spect_watch(const std::string &id) {
     // the Live Monitor's adapter (the game loader reads it from lmnfig.ini too)
     Ini lm(L"lmnfig.ini");
     std::string ip = lm.get("config", "IpAddress"), iface = lm.get("config", "InterfaceName");
-    if (ip.empty() && iface.empty()) {   // Online mode leaves lmnfig without one: the launcher's LM adapter, else the internet one
+    const bool add_net = ip.empty() && iface.empty();   // the Live Monitor's loader refuses to start without one
+    if (add_net) {   // Online mode leaves lmnfig without one: the launcher's LM adapter, else the internet one
         Ini sl(L"SnowLauncher.ini");
         iface = trim(sl.get("Game_Config", "LM_InterfaceName"));
         if (iface.empty()) iface = cmg_internet_iface();
@@ -128,8 +132,10 @@ static json spect_watch(const std::string &id) {
     if (!cmg_write_file(spect_dir() + L"lmnfig.ini", cfg)) return { {"ok", false}, {"error", "Could not write Spectate\\lmnfig.ini"} };
     std::string err = spect_set_type(1);
     if (!err.empty()) return { {"ok", false}, {"error", err} };
-    cmg_write_file(spect_marker(), id + "\r\n");
+    cmg_write_file(spect_marker(), id + (add_net ? "\r\nnetkey\r\n" : "\r\n"));
+    if (add_net) ini_put_net_key(path_of(L"lmnfig.ini"), "InterfaceName", iface);
     if (!start_process(spect_lite(), L"--config \"" + spect_dir() + L"lmnfig.ini\"", g_dir.substr(0, g_dir.size() - 1), CREATE_NO_WINDOW)) {
+        if (add_net) ini_put_net_key(path_of(L"lmnfig.ini"), NULL, "");
         spect_set_type(0); DeleteFileW(spect_marker().c_str());
         return { {"ok", false}, {"error", "Could not start LiteMonitor.exe"} };
     }
@@ -137,7 +143,8 @@ static json spect_watch(const std::string &id) {
     bool ok = exists(path_of(helper)) ? start_process(path_of(helper), L"", g_dir.substr(0, g_dir.size() - 1))
                                       : start_process(path_of(LM_EXE), L"", g_dir.substr(0, g_dir.size() - 1));
     if (!ok) {
-        kill_at(spect_lite()); spect_set_type(0); DeleteFileW(spect_marker().c_str());
+        kill_at(spect_lite()); if (add_net) ini_put_net_key(path_of(L"lmnfig.ini"), NULL, "");
+        spect_set_type(0); DeleteFileW(spect_marker().c_str());
         return { {"ok", false}, {"error", "Could not start the Live Monitor"} };
     }
     g_spect_on = true;
