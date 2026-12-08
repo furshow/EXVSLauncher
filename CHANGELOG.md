@@ -3,6 +3,10 @@
 All notable changes to EXVS Launcher. The release workflow (.github/workflows/build-release.yml) uses the
 section of the released version as the release notes.
 
+## [1.8.1] - 2026-12-07
+- Bundles **EXVS Overlay 1.3.3**: optional fixed online delay (About tab, `net_delay_fixed=N`), the delay from ping
+  can now go up to 12 frames (was 9) for long-distance matches, and frame pacer / time sync from 1.3.2.
+
 ## [1.8.0] - 2026-12-07
 - Bundles **EXVS Overlay 1.3.1** (adaptive online input delay, delay from ping).
 - **1on1 and CPU matches** (Settings > Gameplay > Replays, off by default): with Replays on every machine, also keeps
