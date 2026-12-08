@@ -103,10 +103,40 @@ static std::string cmg_set_number(const char *key, int value, const wchar_t *tag
 }
 
 static bool cmg_lm_supports(const std::wstring &exe) {   // LiteMonitor builds that read lmnfig.ini TestModeFile
+    if (exe.empty()) return false;
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    if (!GetFileAttributesExW(exe.c_str(), GetFileExInfoStandard, &a)) return false;
+    // the page asks for the state every few seconds: remember the answer per file (path + size + time)
+    static std::mutex mx;
+    static std::map<std::wstring, std::pair<unsigned long long, bool>> seen;
+    const unsigned long long stamp = ((unsigned long long)a.ftLastWriteTime.dwHighDateTime << 32 | a.ftLastWriteTime.dwLowDateTime) ^ ((unsigned long long)a.nFileSizeHigh << 32 | a.nFileSizeLow) * 0x9E3779B97F4A7C15ull;
+    std::wstring key = exe; for (auto &c : key) c = towlower(c);
+    { std::lock_guard<std::mutex> l(mx); auto it = seen.find(key); if (it != seen.end() && it->second.first == stamp) return it->second.second; }
     std::vector<unsigned char> d;
-    if (exe.empty() || !read_file(exe, d)) return false;
+    if (!read_file(exe, d)) return false;
     static const char mark[] = "TestModeFile";
-    return std::search(d.begin(), d.end(), mark, mark + sizeof(mark) - 1) != d.end();
+    const bool ok = std::search(d.begin(), d.end(), mark, mark + sizeof(mark) - 1) != d.end();
+    std::lock_guard<std::mutex> l(mx); seen[key] = { stamp, ok };
+    return ok;
+}
+
+// Every LiteMonitor this PC knows about: the one Solo/online would run, the one in the game folder,
+// the Live Monitor program picked in Settings and the ones added to its list. The first that supports
+// online mode wins; "" = none does.
+static std::vector<std::wstring> cmg_lm_candidates() {
+    std::vector<std::wstring> v = { solo_lm_path(), path_of(L"LiteMonitor.exe"), lm_path() };
+    Ini me(L"EXVSLauncher.ini");
+    const std::string list = me.get("Programs", "LMList");
+    for (size_t p = 0; p <= list.size();) {
+        size_t q = list.find('|', p); if (q == std::string::npos) q = list.size();
+        std::string x = trim(list.substr(p, q - p)); if (!x.empty()) v.push_back(abs_path(x));
+        p = q + 1;
+    }
+    return v;
+}
+static std::wstring cmg_supported_lm() {
+    for (auto &c : cmg_lm_candidates()) if (exists(c) && cmg_lm_supports(c)) return c;
+    return L"";
 }
 
 static std::string cmg_internet_iface() {   // the adapter Windows uses to reach the internet (asks the routing table, sends nothing)
@@ -134,8 +164,10 @@ static json cmg_get_state() {
         if (cmg_find(text, CMG_MODE_KEY, at, len, v)) r["on"] = v == 0;
         if (cmg_find(text, CMG_NET_KEY, at, len, v)) r["netId"] = v;
     }
-    const std::wstring lm = solo_lm_path(), spare = g_dir + L"ClassMatchG\\LiteMonitor.exe";
-    r["lm"] = !exists(lm) && !exists(spare) ? "missing" : cmg_lm_supports(lm) || cmg_lm_supports(spare) ? "ok" : "old";
+    const std::wstring spare = g_dir + L"ClassMatchG\\LiteMonitor.exe";
+    bool any = exists(spare);
+    for (auto &c : cmg_lm_candidates()) if (exists(c) && _wcsicmp(file_name(c).c_str(), LM_EXE) != 0) any = true;
+    r["lm"] = !cmg_supported_lm().empty() || cmg_lm_supports(spare) ? "ok" : any ? "old" : "missing";
     return r;
 }
 
@@ -149,6 +181,7 @@ static json cmg_set(bool on, const json &before) {
     Ini me(L"EXVSLauncher.ini"), lmn(L"lmnfig.ini");
     const std::wstring spare = g_dir + L"ClassMatchG\\LiteMonitor.exe", json_file = path_of(L"wan_testmode.json");
     std::wstring lm = solo_lm_path();
+    if (on && !cmg_lm_supports(lm)) { std::wstring s = cmg_supported_lm(); if (!s.empty()) lm = s; }   // a newer copy elsewhere
     const bool was_on = cmg_online();
     cmg_backup_folder();
     if (on) {
