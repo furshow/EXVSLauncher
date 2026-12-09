@@ -3,6 +3,29 @@
 All notable changes to EXVS Launcher. The release workflow (.github/workflows/build-release.yml) uses the
 section of the released version as the release notes.
 
+## [Unreleased]
+
+## [1.9.0] - 2026-12-09
+- Bundles **EXVS Overlay 1.4.0**: Live spectating, 1 on 1 lives, online delay down to 2 / agreed delay / IPv6 between
+  overlays, vsync off option.
+- **Live** page (experimental, public testing):
+  - **Watch** now plays the battle in this PC's Live Monitor through the EXVS Overlay: no LiteMonitor, no second Live
+    Monitor. If the Live Monitor is closed, Watch starts it (the battle shows in ~8 s; 1-3 s when it is already open).
+    The watching box says what it is doing (getting the battle, awakening selection, battle frame...). Needs the
+    overlay 1.4.0 in the game folder.
+  - Battles show **who plays**, and once a battle ended its **units, stage and result**, in the card server's Battle
+    History layout (unit picture, player, unit name; green won, red lost, grey draw).
+  - Battles that just ended stay in the list (replay from the start), also online ones.
+- **Router port (UPnP)** (Online > Online, off by default): while the client runs, the router forwards the game's
+  online UDP port (48001 + cabinet - 1) to this PC, and the mapping goes away when the client closes (2 h lease,
+  renewed every 30 min). Own UPnP client (SSDP + SOAP on the game's adapter); says when the router's own address is
+  a provider-shared one (CGNAT), where an open port may still not be enough.
+- **Change cabinet and restart**: changing the cabinet number (Online > Online port, Settings > Account) while the
+  game runs asks to close the client, writes the number and starts it again; the Live Monitor keeps running.
+  "Undo the last change" puts the previous `29\testmode_pcb.json` back the same way.
+- **Servers** (Live page): every saved card server at once: answers or not, round trip, the battles being played
+  there now and who plays them; Use switches this PC to that server.
+
 ## [1.8.2] - 2026-12-08
 - **Online** page: the "Your LiteMonitor is too old for online mode" warning showed up even with LiteMonitor 2.x in
   the game folder when the Live Monitor program picked in Settings was another copy. The launcher now checks every

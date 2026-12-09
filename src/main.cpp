@@ -34,7 +34,7 @@
 #include "overlay_version.h"   // OVERLAY_BUNDLED_VERSION, generated from ../EXVSOverlay/src/menu.h
 
 using json = nlohmann::json;
-static const char *VERSION = "1.8.2";
+static const char *VERSION = "1.9.0";
 
 // ---------------------------------------------------------------------------------------------
 // strings / paths
@@ -264,6 +264,52 @@ static std::vector<std::string> list_interfaces() {
     for (auto *a = (IP_ADAPTER_ADDRESSES *)buf.data(); a; a = a->Next)
         if (a->IfType != IF_TYPE_SOFTWARE_LOOPBACK) out.push_back(narrow(a->FriendlyName));
     return out;
+}
+
+// The network key of [config] (InterfaceName or IpAddress), written as text, the value as UTF-8 bytes.
+// The loader (bngrw.dll) turns each adapter's FriendlyName into UTF-8 and compares it byte for byte with
+// InterfaceName, and LiteMonitor does the same, so a Japanese "イーサネット" written through the ANSI API
+// (Shift-JIS bytes) gave "Failed to find interface" / "could not resolve NIC". Ini::set can't be used: it goes
+// through the system code page. The loader also refuses both keys together and reads every [config] section
+// as one (inih), so every InterfaceName / IpAddress line of every [config] is removed first, and a UTF-8 BOM
+// too (WritePrivateProfileString doesn't see the first section behind one). key = NULL: only that cleanup.
+// Call it after the last Ini::set on the file, so the UTF-8 bytes never go through the ANSI API.
+static void ini_put_net_key(const std::wstring &file, const char *key, const std::string &utf8) {
+    std::string text;
+    if (FILE *f = _wfopen(file.c_str(), L"rb")) {
+        char buf[4096]; size_t n;
+        while ((n = fread(buf, 1, sizeof(buf), f)) > 0) text.append(buf, n);
+        fclose(f);
+    } else if (!key) return;
+    if (text.size() >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB && (unsigned char)text[2] == 0xBF) text.erase(0, 3);
+    const std::string nl = text.find("\r\n") != std::string::npos || text.empty() ? "\r\n" : "\n";
+    const std::string entry = key ? std::string(key) + "=" + utf8 + nl : "";
+    std::string out;
+    bool in_config = false, placed = false;
+    for (size_t pos = 0; pos < text.size();) {
+        size_t end = text.find('\n', pos);
+        size_t next = end == std::string::npos ? text.size() : end + 1;
+        std::string line = text.substr(pos, next - pos);
+        pos = next;
+        std::string low = trim(line);
+        for (auto &ch : low) ch = (char)tolower((unsigned char)ch);
+        if (!low.empty() && low[0] == '[') {
+            in_config = low.compare(0, 8, "[config]") == 0;
+            if (line.back() != '\n') line += nl;
+            out += line;
+            if (in_config && !placed) { out += entry; placed = true; }
+            continue;
+        }
+        if (in_config && !low.empty() && low[0] != ';' && low[0] != '#') {
+            size_t eq = low.find('=');
+            std::string k = eq == std::string::npos ? "" : trim(low.substr(0, eq));
+            if (k == "interfacename" || k == "ipaddress") continue;
+        }
+        out += line;
+    }
+    if (!placed && key) out = "[config]" + nl + entry + out;
+    if (out == text) return;
+    if (FILE *f = _wfopen(file.c_str(), L"wb")) { fwrite(out.data(), 1, out.size(), f); fclose(f); }
 }
 
 static std::string base64(const std::string &in) {
@@ -647,6 +693,7 @@ static void write_game_files(const json &s) {
         Ini ini(lm ? L"lmnfig.ini" : L"config.ini");
         if (lm && !exists(ini.path) && !exists(lm_path())) continue;
         const json &side = c.at(lm ? "lm" : "client");
+        ini_put_net_key(ini.path, NULL, "");   // the UTF-8 name of the last run never goes through the ANSI API
         int win = ji(side, "window", lm ? 9 : 0);
         ini.set("config", lm ? "Mode" : "mode", lm ? "LM" : "Client");
         ini.set("config", "Server", js(c, "server"));
@@ -659,9 +706,9 @@ static void write_game_files(const json &s) {
         int skip = ji(c, "openingSkip", 3); if (skip < 0 || skip > 3) skip = 3;
         ini.set("config", "OpeningScreenSkip", SKIP_NAMES[skip]);
         ini.set("config", "BootToken", js(c, "bootToken"));
-        // the loader refuses both keys together: a fixed address replaces the interface
-        if (jb(side, "ipRun", false) && !js(side, "ip").empty()) { ini.set("config", "IpAddress", js(side, "ip")); ini.del("config", "InterfaceName"); }
-        else { ini.set("config", "InterfaceName", js(side, "iface")); ini.del("config", "IpAddress"); }
+        // the loader refuses both keys together: a fixed address replaces the interface (written last, as UTF-8)
+        const bool by_ip = jb(side, "ipRun", false) && !js(side, "ip").empty();
+        const std::string net_val = by_ip ? js(side, "ip") : js(side, "iface");
         if (!lm) {
             ini.set("config", "serial", js(c, "serial"));
             ini.set("config", "Region", std::to_string(ji(c, "region", 40)));
@@ -702,6 +749,7 @@ static void write_game_files(const json &s) {
                 }
             }
         }
+        ini_put_net_key(ini.path, by_ip ? "IpAddress" : "InterfaceName", net_val);
     }
     Ini card(L"card.ini");
     card.set("card", "chipId", js(c, "chipId"));
@@ -874,11 +922,8 @@ static json do_play(const std::string &mode, json state) {
 
     write_game_files(state);
     if (solo) {   // both sides on the loopback adapter (the loader takes IpAddress or InterfaceName, never both)
-        for (const wchar_t *f : { L"config.ini", L"lmnfig.ini" }) {
-            Ini ini(f);
-            ini.set("config", "IpAddress", "127.0.0.1");
-            ini.del("config", "InterfaceName");
-        }
+        for (const wchar_t *f : { L"config.ini", L"lmnfig.ini" })
+            ini_put_net_key(path_of(f), "IpAddress", "127.0.0.1");
     }
     log_line("play: %s", mode.c_str());
 
@@ -1334,8 +1379,10 @@ static json pad_state_di(const std::string &name) {
 #include "replay.h"   // replays on every machine (M1kou's replay patch, loaded by the overlay)
 #include "cardserver.h"   // card server status chip (local or remote)
 #include "lmreplay.h"   // Global replay sync (whole REPLAY > GLOBAL list of the Live Monitor at once)
+#include "spectate.h"   // Live battles: watch a battle of the card server on this PC's Live Monitor
 #include "steam.h"   // Add to Steam (non-Steam game shortcut, so Steam Input reaches the launcher)
 #include "profiles.h"   // card profiles and card server list
+#include "netextras.h"   // router port (UPnP), change cabinet and restart, server list probe
 
 // ---------------------------------------------------------------------------------------------
 // Overlay (embedded EXVS Overlay DLL) and background picture
@@ -1673,6 +1720,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         return 0;
     }
     if (argc >= 4 && wcscmp(argv[1], L"--classmatch-test") == 0) return cmg_selftest(argv[2], argv[3]);
+    if (argc >= 4 && wcscmp(argv[1], L"--netextras-test") == 0) return netextras_selftest(argv[2], argv[3], argc >= 5 ? argv[4] : L"");
     if (argc >= 4 && wcscmp(argv[1], L"--card-test") == 0) return card_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--profiles-test") == 0) return profiles_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--lmreplay-test") == 0) return lmreplay_selftest(argv[2], argv[3]);
@@ -1801,6 +1849,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
             st["split"] = split_status();
             st["training"] = training_status();
             st["card"] = card_status();
+            st["upnp"] = upnp_status();
             return st.dump();
         });
         async("play", [&](json a) {
@@ -1891,6 +1940,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
             bool on = a.is_array() && !a.empty() && a[0].is_boolean() && a[0].get<bool>();
             return cmg_set(on, a.is_array() && a.size() > 1 ? a[1] : json());
         });
+        async("upnpSet", [](json a) { return upnp_enable(a.is_array() && !a.empty() && a[0].is_boolean() && a[0].get<bool>()); });
+        async("seatRestart", [&](json a) { return seat_restart(a.is_array() && !a.empty() && a[0].is_number_integer() ? a[0].get<int>() : -2, last_state); });
+        async("serversProbe", [](json a) { return servers_probe(a.is_array() && !a.empty() ? a[0] : json::array()); });
         async("cmgPort", [](json a) { return cmg_set_port(a.is_array() && !a.empty() && a[0].is_number_integer() ? a[0].get<int>() : -1); });
         async("installOverlay", [](json) { return install_overlay(); });
         async("steamAdd", [&](json) {
@@ -1935,7 +1987,15 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         });
         w.bind("openFolder",[](const std::string &) { ShellExecuteW(NULL, L"open", g_dir.c_str(), NULL, NULL, SW_SHOWNORMAL); return std::string("{}"); });
 
+        // Live battles (spectate.h)
+        async("spectList", [](json) { return spect_list(); });
+        async("spectWatch", [](json a) { return spect_watch(a.is_array() && !a.empty() && a[0].is_string() ? a[0].get<std::string>() : ""); });
+        async("spectStop", [](json) { return spect_stop(); });
+        async("spectShare", [](json a) { return a.is_array() && !a.empty() && a[0].is_boolean() ? spect_share_set(a[0].get<bool>()) : spect_share_state(); });
+        if (exists(spect_marker()) && find_procs(LM_EXE, true).empty()) spect_cleanup("left over from the last run");
+
         card_start();
+        std::thread(upnp_thread).detach();   // router port while the client runs (netextras.h)
         w.set_html(UI_HTML);
         w.run();
     } catch (const std::exception &e) {
