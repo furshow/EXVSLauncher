@@ -47,6 +47,11 @@ ov_ver = re.search(r'#define OVERLAY_VERSION "([^"]+)"', ov).group(1)
 with open(os.path.join(gen, "overlay_version.h"), "w", encoding="utf-8", newline="\n") as f:
     f.write(f'#pragma once\n#define OVERLAY_BUNDLED_VERSION "{ov_ver}"\n')
 
+# bundled LiteMonitor (third_party/litemonitor/VERSION.txt)
+lite_ver = open(os.path.join(root, "third_party", "litemonitor", "VERSION.txt"), encoding="utf-8").read().strip()
+with open(os.path.join(gen, "litemonitor_version.h"), "w", encoding="utf-8", newline="\n") as f:
+    f.write(f'#pragma once\n#define LITEMONITOR_BUNDLED_VERSION "{lite_ver}"\n')
+
 open(os.path.join(gen, "logo.svg"), "w", encoding="utf-8").write(logo.svg())
 img = logo.png(256)
 img.save(os.path.join(gen, "logo_preview.png"))

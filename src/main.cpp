@@ -34,7 +34,7 @@
 #include "overlay_version.h"   // OVERLAY_BUNDLED_VERSION, generated from ../EXVSOverlay/src/menu.h
 
 using json = nlohmann::json;
-static const char *VERSION = "1.9.0";
+static const char *VERSION = "1.10.0";
 
 // ---------------------------------------------------------------------------------------------
 // strings / paths
@@ -378,6 +378,7 @@ static const char *overlay_status() {
 static json split_get_state(const json &cfg);   // split.h
 static json training_get_state();                // training.h
 static json replay_get_state();                  // replay.h
+static json lite_state();                        // litemonitor.h
 static json lmreplay_sync(bool check_lm);         // lmreplay.h
 static void lmr_set_autoregister(bool on);        // lmreplay.h
 static void replay_set_record_small(bool on);     // replay.h
@@ -416,7 +417,7 @@ static json get_state() {
     s["files"] = {
         {"client", exists(path_of(CLIENT_EXE))}, {"lm", exists(path_of(LM_EXE))}, {"edge", exists(path_of(L"edge.exe"))},
         {"server", exists(path_of(L"Server\\Server.exe")) || exists(path_of(L"Server.exe"))},
-        {"modManager", exists(path_of(L"EXVSIB_Mod_Manager.exe"))}, {"overlay", overlay_installed()}, {"overlayStatus", overlay_status()}, {"overlayVersion", OVERLAY_BUNDLED_VERSION},
+        {"modManager", exists(path_of(L"EXVSIB_Mod_Manager.exe"))}, {"overlay", overlay_installed()}, {"overlayStatus", overlay_status()}, {"overlayVersion", OVERLAY_BUNDLED_VERSION}, {"lite", lite_state()},
         {"snowLauncherIni", have_sl} };
 
     // card: SnowLauncher keeps it in Game_Config, the game reads card.ini
@@ -1383,6 +1384,7 @@ static json pad_state_di(const std::string &name) {
 #include "steam.h"   // Add to Steam (non-Steam game shortcut, so Steam Input reaches the launcher)
 #include "profiles.h"   // card profiles and card server list
 #include "netextras.h"   // router port (UPnP), change cabinet and restart, server list probe
+#include "litemonitor.h"   // LiteMonitor inside the launcher: installed and kept up to date in the game folder
 
 // ---------------------------------------------------------------------------------------------
 // Overlay (embedded EXVS Overlay DLL) and background picture
@@ -1723,6 +1725,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     if (argc >= 4 && wcscmp(argv[1], L"--netextras-test") == 0) return netextras_selftest(argv[2], argv[3], argc >= 5 ? argv[4] : L"");
     if (argc >= 4 && wcscmp(argv[1], L"--card-test") == 0) return card_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--profiles-test") == 0) return profiles_selftest(argv[2], argv[3]);
+    if (argc >= 4 && wcscmp(argv[1], L"--lite-test") == 0) return lite_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--lmreplay-test") == 0) return lmreplay_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--steam-test") == 0) return steam_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--split-helper-test") == 0) {
@@ -1766,7 +1769,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     }
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     log_line("---- EXVS Launcher %s started in %s", VERSION, narrow(g_dir).c_str());
-    if (!uitest) cleanup_update_files();
+    if (!uitest) { cleanup_update_files(); lite_sync(); }
 
     try {
         HWND test_parent = NULL;
@@ -1945,6 +1948,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         async("serversProbe", [](json a) { return servers_probe(a.is_array() && !a.empty() ? a[0] : json::array()); });
         async("cmgPort", [](json a) { return cmg_set_port(a.is_array() && !a.empty() && a[0].is_number_integer() ? a[0].get<int>() : -1); });
         async("installOverlay", [](json) { return install_overlay(); });
+        async("installLite", [](json) { return lite_install(); });
         async("steamAdd", [&](json) {
             set_busy("Adding to Steam…");
             json r = steam_add();

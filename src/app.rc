@@ -1,6 +1,6 @@
 // Resources: manifest, icon, the embedded EXVS Overlay DLL (Settings > In-game overlay > Install) and the
 // Custom Training files (written to <game>\Training\ when Custom Training is turned on) and M1kou's replay patch
-// (written to <game>\Replay\ when Replays is turned on).
+// (written to <game>\Replay\ when Replays is turned on) and LiteMonitor (written as <game>\LiteMonitor.exe, kept up to date).
 1 24 "app.manifest"
 APPICON ICON "../build/gen/app.ico"
 OVERLAY_DLL RCDATA "../build/gen/xinput9_1_0.dll"
@@ -14,3 +14,4 @@ REPLAY_DLL RCDATA "../third_party/replay/EXVSReplay.dll"
 REPLAY_CONFIG RCDATA "../third_party/replay/xinputPatchConfig.ini"
 REPLAY_README RCDATA "../third_party/replay/README.txt"
 REPLAY_MINHOOK RCDATA "../third_party/replay/MinHook-LICENSE.txt"
+LITEMONITOR_EXE RCDATA "../third_party/litemonitor/LiteMonitor.exe"

@@ -5,6 +5,13 @@ section of the released version as the release notes.
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-09
+- **LiteMonitor comes with the launcher** (LiteMonitor 2.1.0, LazySheep's light Live Monitor, Furshow's fork): the
+  launcher writes `LiteMonitor.exe` in the game folder when it isn't there, and when a new launcher brings a new
+  LiteMonitor it replaces the one it installed (a running one is kept as `LiteMonitor.old.exe` until it closes). A
+  LiteMonitor.exe the launcher didn't install is never replaced on its own: the Play page offers **Update**.
+- Still bundles **EXVS Overlay 1.4.0** (unchanged).
+
 ## [1.9.0] - 2026-12-09
 - Bundles **EXVS Overlay 1.4.0**: Live spectating, 1 on 1 lives, online delay down to 2 / agreed delay / IPv6 between
   overlays, vsync off option.

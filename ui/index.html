@@ -459,6 +459,9 @@ body.pad .pad-hint { display: block; }
         <div class="ov-banner" id="ov-banner" style="display:none">
           <span class="ov-ico">◆</span><span id="ov-text"></span><button class="btn primary" id="ov-btn"></button><button class="ov-x" id="ov-x" title="Hide">✕</button>
         </div>
+        <div class="ov-banner" id="lite-banner" style="display:none">
+          <span class="ov-ico">◆</span><span id="lite-text"></span><button class="btn primary" id="lite-btn"></button><button class="ov-x" id="lite-x" title="Hide">✕</button>
+        </div>
         <div class="ov-banner" id="up-banner" style="display:none">
           <span class="ov-ico">▲</span><span id="up-text"></span><button class="btn" id="up-notes-btn">What's new</button><button class="btn primary" id="up-btn">Update</button><button class="ov-x" id="up-x" title="Skip this version">✕</button>
         </div>
@@ -729,6 +732,7 @@ body.pad .pad-hint { display: block; }
       <li><b>SnowLauncher</b> by <b>Snow</b> (某学习C#时长2天半的练习生) — the original EXVS launcher; its settings stay compatible with this one.</li>
       <li><b>aerial</b> — "2v2 Training Extension", the bridge behind Custom Training.</li>
       <li><b>M1kou</b> — "EXVS multi-function patch", the replay patch behind Replays on every machine.</li>
+      <li><b>LazySheep</b> — LiteMonitor, the light Live Monitor this launcher installs (Furshow's fork).</li>
       <li><b>ESVS2IB 4P launcher</b> — the Chinese launcher that inspired Splitscreen.</li>
       <li>And the whole <b>EXVS community</b>.</li>
     </ul>
@@ -778,7 +782,7 @@ function setLang(code) {
   LANG = LANGS.some(l => l[0] === code) ? code : "en";
   document.documentElement.lang = LANG;
   translateStatic();
-  if (S) { renderCats(); renderOpts(); renderQuick(); renderOverlayBanner(); renderSplit(); renderTraining(); renderCmg(); }
+  if (S) { renderCats(); renderOpts(); renderQuick(); renderOverlayBanner(); renderLiteBanner(); renderSplit(); renderTraining(); renderCmg(); }
 }
 
 // ================================================================ backend bridge
@@ -787,7 +791,7 @@ const HAS_HOST = typeof window.getState === "function";
 const mock = {
   state: {
     version: "1.5.0", gameDir: "C:\\Games\\EXVSIB", monitor: { w: 1920, h: 1080 },
-    files: { client: true, lm: true, edge: true, server: true, modManager: true, overlay: true, overlayStatus: "outdated", overlayVersion: "0.10.0" },
+    files: { client: true, lm: true, edge: true, server: true, modManager: true, overlay: true, overlayStatus: "outdated", overlayVersion: "0.10.0", lite: { status: "custom", version: "2.1.0", error: "" } },
     cfg: { chipId: "Player1", accessCode: "0000", serial: "XXXX", server: "", region: 40, openingSkip: 3, bootToken: "",
       disableSocketHook: false, enableQuickSkinChange: true, framerateLimit: true, useRealCardReader: false, cardReaderComPort: "",
       client: { window: 0, resolution: 2, iface: "Gundam", ipRun: false, ip: "192.168.1.10" }, lm: { window: 9, resolution: 2, iface: "Gundam", ipRun: false, ip: "" } },
@@ -1630,6 +1634,36 @@ async function installOverlayNow() {
 }
 $("#ov-btn").onclick = installOverlayNow;
 $("#ov-x").onclick = () => { try { localStorage.setItem("ovBannerHidden", S.files.overlayVersion + ":" + S.files.overlayStatus); } catch (e) {} renderOverlayBanner(); };
+
+// LiteMonitor (litemonitor.h): the launcher installs it and updates the one it installed at start;
+// a LiteMonitor.exe it didn't install ("custom") or a failed write ("error") gets this banner
+function renderLiteBanner() {
+  const L = (S.files && S.files.lite) || {}, b = $("#lite-banner"), st = L.status;
+  let hidden = false;
+  try { hidden = localStorage.getItem("liteBannerHidden") === L.version + ":" + st; } catch (e) {}
+  if (!S.files.client || hidden || (st !== "custom" && st !== "missing" && st !== "error")) { b.style.display = "none"; return; }
+  b.style.display = "";
+  $("#lite-text").innerHTML = st === "custom"
+    ? t("<b>LiteMonitor {v}</b> comes with this launcher: replace the LiteMonitor.exe in your game folder with it.", { v: esc(L.version) })
+    : st === "error" ? esc(t(L.error || "Could not write LiteMonitor.exe in the game folder"))
+    : t("Install <b>LiteMonitor {v}</b>: a light Live Monitor, no need for the game's big LM program.", { v: esc(L.version) });
+  $("#lite-btn").textContent = t(st === "custom" ? "Update" : st === "error" ? "Try again" : "Install");
+}
+let liteToastShown = false;
+function liteUpdatedToast() {
+  const L = S.files && S.files.lite;
+  if (liteToastShown || !L || L.status !== "updated") return;
+  liteToastShown = true; L.status = "current";
+  toast(t("LiteMonitor {v} installed in the game folder", { v: L.version }));
+}
+async function installLiteNow() {
+  const r = await call("installLite");
+  if (!r || r.ok === false) { toast((r && r.error) || "Could not write LiteMonitor.exe in the game folder", true); return; }
+  S.files.lite = r.state; renderLiteBanner();
+  toast(t("LiteMonitor {v} installed in the game folder", { v: r.state.version }));
+}
+$("#lite-btn").onclick = installLiteNow;
+$("#lite-x").onclick = () => { const L = S.files.lite || {}; try { localStorage.setItem("liteBannerHidden", L.version + ":" + L.status); } catch (e) {} renderLiteBanner(); };
 
 // ================================================================ launcher updates
 let upd = null, updChecked = false, updating = false;
@@ -2614,7 +2648,8 @@ requestAnimationFrame(padLoop);
     sync(); sw.addEventListener("change", sync);
   }
   const st = $("#n2n-static"); st.checked = !S.n2n.dhcp; st.onchange = () => { S.n2n.dhcp = !st.checked; changed(); };
-  renderCats(); renderOpts(); renderQuick(); renderOverlayBanner(); renderSplit(); renderTraining(); renderCmg();
+  renderCats(); renderOpts(); renderQuick(); renderOverlayBanner(); renderLiteBanner(); renderSplit(); renderTraining(); renderCmg();
+  liteUpdatedToast();
   setBackground(S.background);
   setTimeout(() => call("uiReady"), 30);
   trLoadNpcs();   // the host shows the window (and closes its splash) once the page is drawn
