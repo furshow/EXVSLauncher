@@ -87,6 +87,14 @@ h2 { font: 600 13px var(--head); text-transform: uppercase; letter-spacing: 1.6p
 .lv-watching > div { flex: 1; }
 .lv-watching[hidden] { display: none; }
 .lv-empty { padding: 26px; text-align: center; }
+.lv-teams { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+.lv-team { display: flex; flex-direction: column; gap: 6px; border-left: 3px solid var(--accent); padding-left: 9px; min-width: 210px; }
+.lv-team.win { border-color: #2e9d6b; } .lv-team.lose { border-color: #c0392b; } .lv-team.draw { border-color: #8a94a8; } .lv-team.b { border-color: #e0524a; }
+.lv-pl { display: flex; align-items: center; gap: 10px; line-height: 1.3; }
+.lv-pl img, .lv-pl .ph { width: 90px; height: 32px; object-fit: cover; border-radius: 3px; flex: none; background: rgba(255,255,255,0.05); }
+.lv-row .vs .lv-pl b { font-weight: 700; color: inherit; margin: 0; font-size: 14px; }
+.lv-pl .u { font-size: 12px; color: var(--muted, #8a94a8); }
+.lv-res { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-left: 6px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 18px 8px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 40px; padding: 4px 0 10px; }
@@ -611,7 +619,13 @@ body.pad .pad-hint { display: block; }
             <label class="fl">Game port (UDP)</label>
             <select id="cmg-port"></select>
             <div class="ds" style="margin-top:10px">Change it only if you and another player can't connect: pick different ports.</div>
+            <button class="btn" id="cmg-seat-undo" style="margin-top:8px" hidden>Undo the last change</button>
           </div>
+        </div>
+        <div class="net-card" style="margin-top:14px">
+          <div class="row" style="padding:0"><label>Open the game port on the router (UPnP)<span class="hint">While the game runs, your router forwards the game port (UDP) to this PC, so rivals behind a strict NAT can still reach you. The router must have UPnP on. The port closes again when the game closes.</span></label>
+            <div class="ctl"><label class="switch"><input type="checkbox" id="up-port"><span></span></label></div></div>
+          <div class="ds" id="up-port-st"></div>
         </div>
         <p class="muted" style="margin:14px 2px 0;font-size:12.5px">Two PCs in the same house: only one of them runs the Live Monitor. Set the other one to Client on the Play page.</p>
       </div>
@@ -623,18 +637,23 @@ body.pad .pad-hint { display: block; }
       <p class="sub">Watch battles of your card server as they happen, or share yours.</p>
         <div class="net-card cmg-hero" id="lv-hero">
           <div class="net-head"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4M10 9l4 2-4 2z"/></svg></div>
-            <div><div class="tt"><span>Live battles</span> <span class="pill off" id="lv-pill"></span></div><div class="ds">Battles being played on your card server right now. Watch one on this PC's Live Monitor, with the game's own LIVE MONITOR screen (a few seconds behind).</div></div></div>
+            <div><div class="tt"><span>Live battles</span> <span class="pill off" id="lv-pill"></span></div><div class="ds">Battles being played on your card server right now. Watch one on this PC's Live Monitor, with the game's own LIVE MONITOR screen (about half a minute behind).</div></div></div>
           <button class="btn big" id="lv-refresh">Refresh</button>
         </div>
         <p class="cmg-warn" id="lv-warn" hidden></p>
         <div id="lv-watching" class="net-card lv-watching" hidden>
-          <div><strong>Watching a battle</strong><div class="ds">Close the Live Monitor window, or press Stop, when you are done.</div></div>
+          <div><strong>Watching a battle</strong><div class="ds" id="lv-status"></div><div class="ds">The battle starts on the Live Monitor about half a minute after you press Watch. Press Stop to end it early.</div></div>
           <button class="btn danger" id="lv-stop">Stop</button>
         </div>
         <div id="lv-list" class="lv-list"></div>
         <div class="net-card" style="margin-top:16px">
           <div class="row" style="padding:0"><label>Share my battles live<span class="hint">Others on your card server can watch your battles while you play. Needs Client + LM with LiteMonitor (Online mode does it).</span></label>
             <div class="ctl"><label class="switch"><input type="checkbox" id="lv-share"><span></span></label></div></div>
+        </div>
+        <div class="net-card" style="margin-top:16px">
+          <div class="row" style="padding:0"><label>Servers<span class="hint">Every card server saved in Settings › Account: whether it answers, how long it takes, and the battles being played there now. Use switches this PC to it (from the next game start).</span></label>
+            <div class="ctl"><button class="btn" id="sv-refresh">Check</button></div></div>
+          <div id="sv-list" class="lv-list"></div>
         </div>
     </section>
 
@@ -821,11 +840,20 @@ async function call(name, ...args) {
       if (args[0]) { mock.cmgBefore = args[1]; return { ok: true, state: Object.assign({}, c), lmExe: "LiteMonitor.exe" }; }
       const b = mock.cmgBefore; mock.cmgBefore = null; return { ok: true, state: Object.assign({}, c), restore: b || null }; }
     case "cmgPort": mock.state.cmg.netId = args[0]; return { ok: true, state: Object.assign({}, mock.state.cmg) };
+    case "seatRestart": if (args[0] >= 0) { mock.state.cmg.seatUndo = true; mock.state.cmg.netId = args[0]; } else { mock.state.cmg.seatUndo = false; mock.state.cmg.netId = 0; }
+      return { ok: true, cabinet: mock.state.cmg.netId + 1, restarted: true, state: Object.assign({}, mock.state.cmg) };
+    case "upnpSet": mock.upnp = { enabled: !!args[0], state: args[0] ? "waiting" : "off", message: "", port: 0 }; return { ok: true, upnp: mock.upnp };
+    case "serversProbe": return { ok: true, servers: (args[0] || []).map((s, i) => i ? { address: s.address, ok: false, ms: -1, live: false, playing: [], error: "No answer" }
+      : { address: s.address, ok: true, ms: 42, live: true, playing: [{ kind: "class", sides: [{ humans: 1, players: [{ name: "Furshow" }] }, { humans: 1, players: [{ name: "Roga" }] }] }] }) };
     case "spectList": { const now = Math.floor(Date.now() / 1000), pl = (n, c) => ({ id: 1, name: n, prestige: 0, level: 50, soloClass: c, teamClass: c });
-      return { ok: true, now, watching: mock.watching || null, others: [{ id: "9f3ab2c41d07", room: 0, since: now - 50, seconds: 50, ended: false, bytes: 1 }],
+      return { ok: true, now, server: "https://card.gexvslt.com", watching: mock.watching || null, status: mock.watching ? { state: "live", message: "battle, frame 1260" } : undefined, others: [{ id: "9f3ab2c41d07", room: 0, since: now - 50, seconds: 50, ended: false, bytes: 1, players: [["Furshow"], ["Roga"]] },
+          { id: "08f97a3fb4a3", room: 58, since: now - 300, seconds: 128, ended: true, bytes: 1, players: [["Furshow"], ["Roga"]], stage: "廃棄コロニー (地球周辺)",
+            sides: [{ result: "draw", players: [{ name: "Furshow", msId: 324, unit: "GUNDAM AERIAL (REBUILD)" }] }, { result: "draw", players: [{ name: "Roga", msId: 243, unit: "Extreme Gundam Leos II VS" }] }] },
+          { id: "77aa0c1d2e3f", room: 0, since: now - 400, seconds: 76, ended: true, bytes: 1, players: [["KuroChan", "SilverCrow11"], ["Furshow", "Yakuneko"]],
+            sides: [{ result: "win", players: [{ name: "KuroChan", msId: 6, unit: "Zeta Gundam" }, { name: "SilverCrow11", msId: 330, unit: "Gaplant" }] }, { result: "lose", players: [{ name: "Furshow", msId: 324, unit: "GUNDAM AERIAL (REBUILD)" }, { name: "Yakuneko", msId: 243, unit: "Extreme Gundam Leos II VS" }] }] }],
         playing: [{ room: 12, world: "13", kind: "class", since: now - 95, bracket: false, live: "261170faeb70",
           sides: [{ humans: 2, cpu: false, players: [pl("Furshow", 5), pl("Roga", 4)] }, { humans: 1, cpu: true, players: [pl("RIBO", 3)] }] }] }; }
-    case "spectWatch": mock.watching = args[0]; return { ok: true };
+    case "spectWatch": mock.watching = args[0]; return { ok: true, started: true };
     case "spectStop": mock.watching = null; return { ok: true };
     case "spectShare": if (typeof args[0] === "boolean") mock.share = args[0]; return { ok: true, on: !!mock.share, lite: true };
     case "padState": { const ph = Math.floor(performance.now() / 600) % 8; return { connected: true, buttons: [ph + 1], pov: ph * 45, x: 0, y: 0 }; }
@@ -1756,6 +1784,7 @@ async function poll() {
     if (updating && st.update) renderUpdateBanner(st.update);
     spStatus(st);
     trStatus(st.training);
+    renderUpnp(st.upnp);
     $("#mm-status").textContent = /sync/i.test(st.busy || "") ? t(st.busy) : "";
     const np = $("#n2n-pill"); np.textContent = t(n.connected ? "Connected" : n.running ? "Connecting" : "Disconnected"); np.className = "pill" + (n.connected ? "" : " off");
     const sp = $("#server-pill"); sp.textContent = t(st.server ? "Running" : "Stopped"); sp.className = "pill" + (st.server ? "" : " off");
@@ -1800,6 +1829,7 @@ function renderCmg() {
   $("#cmg-iface").innerHTML = [...new Set([...(S.ifaces || S.interfaces || []), cur].filter(Boolean))].map(n => `<option${n === cur ? " selected" : ""} value="${esc(n)}">${esc(n)}${n === c.iface ? " ★" : ""}</option>`).join("");
   $("#cmg-port").innerHTML = [...Array(16).keys()].map(i => `<option value="${i}"${i === c.netId ? " selected" : ""}>${48001 + i}</option>`).join("");
   $("#cmg-port").disabled = !!c.error;
+  $("#cmg-seat-undo").hidden = !c.seatUndo;
 }
 async function cmgRefresh() { if (!S || cmgBusy) return; const c = await call("cmgState"); if (c && !cmgBusy) { const was = !!(S.cmg && S.cmg.on); S.cmg = c; renderCmg(); if (was !== !!c.on || !document.activeElement?.closest("#sp-players")) renderSplit(); } }
 function cmgUseIface(name) { for (const side of ["client", "lm"]) { S.cfg[side].iface = name; S.cfg[side].ipRun = false; } }
@@ -1845,6 +1875,7 @@ $("#cmg-iface").onchange = async e => {
   renderCmg();
 };
 $("#cmg-port").onchange = async e => {
+  if (running) { await seatChange(+e.target.value); return; }
   const r = await call("cmgPort", +e.target.value);
   if (!r || r.ok === false) toast((r && r.error) || "Could not change the port", true); else { S.cmg = r.state; toast("Port changed"); }
   renderCmg();
@@ -1858,6 +1889,7 @@ async function cabinetCommit(text) {
   if (!/^\d{1,2}$/.test(text) || n < 1 || n > 16) { toast("The cabinet number goes from 1 to 16", true); redraw(); return; }
   if (!S.cmg || S.cmg.error) { toast(S.cmg && S.cmg.error || "Could not change the cabinet", true); redraw(); return; }
   if (n - 1 === (S.cmg.netId || 0)) return;
+  if (running) { await seatChange(n - 1); redraw(); return; }
   const r = await call("cmgPort", n - 1);
   if (!r || r.ok === false) toast((r && r.error) || "Could not change the cabinet", true);
   else { S.cmg = r.state; toast(t("Cabinet {n} saved", { n })); }
@@ -1872,6 +1904,24 @@ function lvSide(s) {
   if (s.cpu) names.push("CPU");
   return names.join(" &amp; ") || "CPU";
 }
+// Two teams like the card server's Battle History: unit picture, player, unit name; the bar shows the result
+// (green won, red lost, grey draw) or, while the battle is on, blue / red sides.
+function lvTeams(sides, server) {
+  const RES = { win: "Won", lose: "Lost", draw: "Draw" };
+  return `<div class="lv-teams">${sides.map((sd, i) => `<div class="lv-team ${sd.result || (i ? "b" : "")}">${
+    (sd.players.length ? sd.players : [{ name: "CPU" }]).map((p, j) => `<div class="lv-pl">${p.msId && server
+      ? `<img src="${esc(server)}/images/mobile_suits/${+p.msId}.webp" alt="" onerror="this.style.visibility='hidden'">` : `<span class="ph"></span>`}
+      <div><b>${esc(p.name || t("Unknown player"))}</b>${j === 0 && sd.result ? `<span class="lv-res">${esc(t(RES[sd.result]))}</span>` : ""}${p.unit ? `<br><span class="u">${esc(p.unit)}</span>` : ""}</div></div>`).join("")
+  }</div>`).join("")}</div>`;
+}
+function lvRoomSides(p) {   // a playing room of /ui/live: names only (units are known when the battle is saved)
+  return p.sides.map(s => {
+    const players = (s.players || []).map(x => ({ name: x.name || t("Unknown player") }));
+    for (let i = players.length; i < (s.humans || 0); i++) players.push({ name: t("Unknown player") });
+    if (s.cpu) players.push({ name: "CPU" });
+    return { players };
+  });
+}
 function lvAgo(now, since, secs) {
   const s = secs != null ? secs : Math.max(0, (now || Math.floor(Date.now() / 1000)) - since);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -1882,13 +1932,17 @@ function renderLive() {
   const pill = $("#lv-pill"); pill.textContent = r && r.ok ? t("{n} live", { n }) : t("Off"); pill.className = "pill" + (n ? "" : " off");
   $("#lv-warn").textContent = r && !r.ok ? t(r.error || "Could not reach the card server") : ""; $("#lv-warn").hidden = !(r && !r.ok);
   $("#lv-watching").hidden = !watching;
+  const st = r && r.status, LV_ST = { starting: "Starting…", downloading: "Getting the battle from the card server…", live: "Live on the Live Monitor", done: "The battle ended", stopped: "Stopped", error: "Error" };
+  $("#lv-status").textContent = st && st.state ? t(LV_ST[st.state] || st.state) + (st.message && st.state !== "done" ? " · " + t(st.message) : "") : t("Opening the Live Monitor…");
   if (!r || !r.ok) { list.innerHTML = ""; return; }
   const row = (id, title, meta) => `<div class="net-card lv-row${watching === id ? " on" : ""}"><div class="vs">${title}<div class="meta">${meta}</div></div>
     <button class="btn primary" data-watch="${esc(id)}"${watching || lvBusy ? " disabled" : ""}>${esc(t(watching === id ? "Watching" : "Watch"))}</button></div>`;
-  const rows = r.playing.map(p => row(p.live, `<span class="sd">${lvSide(p.sides[0])}</span><b>VS</b><span class="sd">${lvSide(p.sides[1])}</span>`,
+  const rows = r.playing.map(p => row(p.live, lvTeams(lvRoomSides(p), r.server),
       `${esc(t(LV_KINDS[p.kind] || "Online"))}${p.bracket ? " · " + esc(t("Tournament")) : ""} · ${lvAgo(r.now, p.since)}`))
-    .concat(r.others.map(o => row(o.id, `<span class="sd">${esc(t("Battle"))} ${esc(o.id.slice(0, 4).toUpperCase())}</span>`,
-      `${esc(t(o.ended ? "Just ended (replay from the start)" : "In-store / LAN"))} · ${lvAgo(r.now, o.since, o.seconds)}`)));
+    .concat(r.others.map(o => row(o.id, o.sides ? lvTeams(o.sides, r.server)
+        : o.players && (o.players[0].length || o.players[1].length) ? lvTeams(o.players.map(s => ({ players: s.map(n => ({ name: n })) })), r.server)
+        : `<span class="sd">${esc(t("Battle"))} ${esc(o.id.slice(0, 4).toUpperCase())}</span>`,
+      `${esc(t(o.ended ? "Just ended (replay from the start)" : o.room ? "Online" : "In-store / LAN"))}${o.stage ? " · " + esc(o.stage) : ""} · ${lvAgo(r.now, o.since, o.seconds)}`)));
   list.innerHTML = rows.length ? rows.join("") : `<div class="net-card lv-empty muted">${esc(t("Nobody is sharing a battle right now."))}</div>`;
   for (const b of list.querySelectorAll("[data-watch]")) b.onclick = () => lvWatch(b.dataset.watch);
 }
@@ -1901,7 +1955,7 @@ async function lvRefresh() {
 }
 function lvAuto(on) {   // every 5 s while the tab is open
   clearInterval(lvTimer); lvTimer = null;
-  if (on) { lvRefresh(); lvTimer = setInterval(() => { if ($("#page-live").classList.contains("active")) lvRefresh(); else lvAuto(false); }, 5000); }
+  if (on) { lvRefresh(); svRefresh(); lvTimer = setInterval(() => { if ($("#page-live").classList.contains("active")) lvRefresh(); else lvAuto(false); }, 5000); }
 }
 async function lvWatch(id) {
   if (lvBusy) return;
@@ -1909,7 +1963,7 @@ async function lvWatch(id) {
   try {
     const r = await call("spectWatch", id);
     if (!r || r.ok === false) toast((r && r.error) || "Could not start watching", true);
-    else toast("Opening the Live Monitor: the battle starts in a few seconds");
+    else toast(r.started ? "Opening the Live Monitor: the battle starts in about half a minute" : "The Live Monitor will show the battle in about half a minute");
   } finally { lvBusy = false; await lvRefresh(); }
 }
 $("#lv-refresh").onclick = () => lvRefresh();
@@ -1932,6 +1986,66 @@ async function copySerial(serial) {   // the 4 characters of config.ini
   toast(ok ? "Serial copied" : "Could not copy", !ok);
 }
 $("#chip-cmg").onclick = () => { showPage("online"); $('#online-tabs [data-ot="cmg"]').click(); };
+
+// ================================================================ router port (UPnP), cabinet change + restart, servers (netextras.h)
+const UP_ST = { off: "Off", waiting: "On: the port opens when the game starts", open: "Open", error: "Could not open it" };
+function renderUpnp(u) {
+  if (!u) return;
+  const sw = $("#up-port"); if (document.activeElement !== sw) sw.checked = !!u.enabled;
+  $("#up-port-st").textContent = u.enabled || u.state === "open" ? t(UP_ST[u.state] || u.state) + (u.message ? " · " + t(u.message) : "") : "";
+}
+$("#up-port").onchange = async e => {
+  const on = e.target.checked, r = await call("upnpSet", on);
+  if (!r || r.ok === false) { toast((r && r.error) || "Could not change it", true); e.target.checked = !on; return; }
+  renderUpnp(r.upnp);
+  toast(on ? "The router port opens while the game runs" : "Router port off");
+};
+// n0 = cabinet 0-15, -1 = undo the last change. The game (client) closes and starts again when it is running.
+async function seatChange(n0) {
+  if (!confirm(t(n0 < 0 ? "Put the cabinet number back as it was? If the game is running it closes and starts again."
+                        : "The game is running. Close it, change the cabinet to {n} and start it again?", { n: n0 + 1 }))) { renderCmg(); return false; }
+  toast("Changing the cabinet…");
+  const r = await call("seatRestart", n0);
+  if (!r) return false;
+  if (r.state) S.cmg = r.state;
+  if (r.ok === false) toast(r.error || "Could not change the cabinet", true);
+  else if (r.restartError) toast(t("Cabinet {n} saved, but the game didn't start again: {e}", { n: r.cabinet, e: t(r.restartError) }), true);
+  else toast(t("Cabinet {n} saved", { n: r.cabinet }));
+  renderCmg();
+  return r.ok !== false;
+}
+$("#cmg-seat-undo").onclick = () => seatChange(-1);
+let svLast = null, svBusy = false;
+async function svRefresh() {
+  if (!S || svBusy) return;
+  svBusy = true; $("#sv-refresh").disabled = true;
+  try {
+    const r = await call("serversProbe", profs().servers.map(s => ({ name: s.Name || "", address: s.Address || "" })));
+    svLast = r && r.ok ? r.servers : [];
+  } finally { svBusy = false; $("#sv-refresh").disabled = false; renderServers(); }
+}
+function renderServers() {
+  const p = profs(), box = $("#sv-list");
+  box.innerHTML = p.servers.map((s, i) => {
+    const r = (svLast || [])[i], cur = i === p.server, addr = (s.Address || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
+    const stt = !r ? t("Not checked") : r.ok ? t("{ms} ms", { ms: r.ms }) : t(r.error || "No answer");
+    const games = r && r.ok ? (r.live ? t("{n} battles now", { n: r.playing.length }) : t("Doesn't list its battles")) : "";
+    const rooms = r && r.ok && r.live ? r.playing.slice(0, 6).map(g => `<div class="meta">${esc(t(LV_KINDS[g.kind] || "Online"))} · <span class="sd">${lvSide(g.sides[0])}</span> <b>VS</b> <span class="sd">${lvSide(g.sides[1])}</span></div>`).join("") : "";
+    return `<div class="net-card lv-row${cur ? " on" : ""}"><div class="vs"><span class="sd">${esc(s.Name || t("Unnamed server"))}</span>
+      <div class="meta"><span class="pill${r && r.ok ? "" : " off"}">${esc(stt)}</span>${addr && !S.app.streamer ? " · " + esc(addr) : ""}${games ? " · " + esc(games) : ""}</div>${rooms}</div>
+      <button class="btn primary" data-sv="${i}"${cur ? " disabled" : ""}>${esc(t(cur ? "In use" : "Use"))}</button></div>`;
+  }).join("");
+  for (const b of box.querySelectorAll("[data-sv]")) b.onclick = () => svUse(+b.dataset.sv);
+}
+async function svUse(i) {
+  const s = profs().servers[i]; if (!s) return;
+  profSelect("server", i);
+  await saveNow();
+  toast(running ? t("{n} picked: it is used from the next game start", { n: s.Name || s.Address }) : t("{n} picked", { n: s.Name || s.Address }));
+  renderServers();
+  if ($("#page-live").classList.contains("active")) lvRefresh();
+}
+$("#sv-refresh").onclick = () => svRefresh();
 
 // ================================================================ online + mods pages
 $("#n2n-start").onclick = async () => { await saveNow(); const r = await call("n2nStart"); if (r && r.ok === false) toast(r.error, true); };

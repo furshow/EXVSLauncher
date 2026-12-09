@@ -168,6 +168,7 @@ static json cmg_get_state() {
     bool any = exists(spare);
     for (auto &c : cmg_lm_candidates()) if (exists(c) && _wcsicmp(file_name(c).c_str(), LM_EXE) != 0) any = true;
     r["lm"] = !cmg_supported_lm().empty() || cmg_lm_supports(spare) ? "ok" : any ? "old" : "missing";
+    r["seatUndo"] = exists(cmg_backup_dir() + L"testmode_pcb.json.before_seat");   // netextras.h: Undo of a cabinet change
     return r;
 }
 

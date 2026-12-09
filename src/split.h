@@ -667,40 +667,9 @@ static std::string split_players(const json &state, int count, std::vector<Split
     return "";
 }
 
-// The loader refuses to start when [config] has both InterfaceName and IpAddress, and it reads every [config]
-// section of the file as one (inih). WritePrivateProfileString only removes the first copy of a key, and with a
-// UTF-8 BOM it doesn't see the first [config] at all (it appends a new one), so a copied config.ini could keep
-// the game folder's InterfaceName next to the player's IpAddress. This removes the BOM and every InterfaceName /
-// IpAddress line of every [config] section, as text.
-static void split_clean_net_keys(const std::wstring &file) {
-    FILE *f = _wfopen(file.c_str(), L"rb");
-    if (!f) return;
-    std::string text; char buf[4096]; size_t n;
-    while ((n = fread(buf, 1, sizeof(buf), f)) > 0) text.append(buf, n);
-    fclose(f);
-    if (text.size() >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB && (unsigned char)text[2] == 0xBF) text.erase(0, 3);
-    std::string out;
-    bool in_config = false;
-    for (size_t pos = 0; pos < text.size();) {
-        size_t end = text.find('\n', pos);
-        size_t next = end == std::string::npos ? text.size() : end + 1;
-        std::string line = text.substr(pos, next - pos);
-        pos = next;
-        std::string low = trim(line);
-        for (auto &ch : low) ch = (char)tolower((unsigned char)ch);
-        if (!low.empty() && low[0] == '[') in_config = low.compare(0, 8, "[config]") == 0;
-        else if (in_config && !low.empty() && low[0] != ';' && low[0] != '#') {
-            size_t eq = low.find('=');
-            std::string key = eq == std::string::npos ? "" : trim(low.substr(0, eq));
-            if (key == "interfacename" || key == "ipaddress") continue;
-        }
-        out += line;
-    }
-    if (out == text) return;
-    if ((f = _wfopen(file.c_str(), L"wb")) == NULL) return;
-    fwrite(out.data(), 1, out.size(), f);
-    fclose(f);
-}
+// The loader refuses both InterfaceName and IpAddress together and reads every [config] section as one; a copied
+// config.ini could keep the game folder's InterfaceName next to the player's IpAddress (see ini_put_net_key).
+static void split_clean_net_keys(const std::wstring &file) { ini_put_net_key(file, NULL, ""); }
 
 // Each player's folder: config.ini (a copy of the game folder's, with this player's address, serial, controller and
 // [split] section), card.ini, and 29\testmode_pcb.json with cabinet number = player - 1
@@ -825,7 +794,7 @@ static json do_split(json state) {
     set_busy("Writing the players' settings…");
     split_write_players(state, pl, ips, res);
     // the Live Monitor on this PC listens on the same adapter
-    if (exists(path_of(L"lmnfig.ini"))) { split_clean_net_keys(path_of(L"lmnfig.ini")); Ini lm(L"lmnfig.ini"); lm.set("config", "InterfaceName", iface); }
+    if (exists(path_of(L"lmnfig.ini"))) ini_put_net_key(path_of(L"lmnfig.ini"), "InterfaceName", iface);
 
     if (jb(state["app"], "autoServer", false) && !server_running()) {
         set_busy("Starting the card server…");
