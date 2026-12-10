@@ -380,6 +380,7 @@ static json training_get_state();                // training.h
 static json replay_get_state();                  // replay.h
 static json lite_state();                        // litemonitor.h
 static json lmreplay_sync(bool check_lm);         // lmreplay.h
+static json lmreplay_clean_local(bool check_game); // lmrclean.h
 static void lmr_set_autoregister(bool on);        // lmreplay.h
 static void replay_set_record_small(bool on);     // replay.h
 
@@ -943,6 +944,13 @@ static json do_play(const std::string &mode, json state) {
         set_busy("Syncing Global replays…");
         json r = lmreplay_sync(true);
         if (!r.value("ok", false) && !r.value("unsupported", false)) log_line("global replay sync before play: %s", r.value("error", "").c_str());
+    }
+    // replays with a garbage player slot close the Live Monitor's replay lists (lmrclean.h): every list on this PC
+    // loses them before the game starts (the button in Settings does the same by hand); nothing to do = no change
+    if (want_lm) {
+        set_busy("Checking replays…");
+        json r = lmreplay_clean_local(true);
+        if (!r.value("ok", false)) log_line("bad replay check before play: %s", r.value("error", "").c_str());
     }
 
     if (jb(state["app"], "autoServer", false) && !server_running()) {

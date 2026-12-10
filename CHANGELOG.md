@@ -11,6 +11,8 @@ section of the released version as the release notes.
 - **Clean bad replays** (Settings > Gameplay > Replays): takes those replays out of every replay list already on
   the PC (GLOBAL, STORE, tournament). The old list is kept as `replay_list.json.bak_badreplays`; GLOBAL's files are
   deleted, a player's own STORE replays are kept on disk.
+- The same check runs **by itself every time Play starts the Live Monitor** (after the Global sync), so a bad
+  replay never stays on the list; the button is for doing it by hand.
 
 ## [1.10.0] - 2026-12-09
 - **LiteMonitor comes with the launcher** (LiteMonitor 2.1.0, LazySheep's light Live Monitor, Furshow's fork): the
