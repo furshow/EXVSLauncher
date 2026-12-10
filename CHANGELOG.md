@@ -4,6 +4,13 @@ All notable changes to EXVS Launcher. The release workflow (.github/workflows/bu
 section of the released version as the release notes.
 
 ## [Unreleased]
+- **Global replay sync no longer brings replays that close the Live Monitor.** A match recorded with fewer than 4
+  players can keep garbage data in its empty player slots; when a team points at such a slot, LATEST REPLAYS (GLOBAL)
+  closed the LM as soon as it scrolled to it. The sync now leaves those replays out of the list (and deletes their
+  files), whatever card server sends them. The log names each one it leaves out.
+- **Clean bad replays** (Settings > Gameplay > Replays): takes those replays out of every replay list already on
+  the PC (GLOBAL, STORE, tournament). The old list is kept as `replay_list.json.bak_badreplays`; GLOBAL's files are
+  deleted, a player's own STORE replays are kept on disk.
 
 ## [1.10.0] - 2026-12-09
 - **LiteMonitor comes with the launcher** (LiteMonitor 2.1.0, LazySheep's light Live Monitor, Furshow's fork): the

@@ -1034,6 +1034,10 @@ const CATS = {
       actions: [["Sync now", async () => { const r = await call("syncReplaysNow");
         if (!r || r.ok === false) toast((r && r.error) || "Sync failed", true);
         else toast(t("Global replays: {n} ({d} new)", { n: r.count, d: r.downloaded })); }]] },
+    { type: "actions", label: "Bad replays", desc: "Takes out of the replay lists (GLOBAL, STORE and tournament) the replays with broken player data, which close the Live Monitor when you scroll to them. A match recorded with fewer than 4 players can leave them. Close the game first.",
+      actions: [["Clean bad replays", async () => { const r = await call("cleanBadReplays");
+        if (!r || r.ok === false) toast((r && r.error) || "Couldn't clean the replays", true);
+        else toast(r.dropped ? t("Bad replays removed: {n}", { n: r.dropped }) : t("No bad replays found")); }]] },
     { section: "Sound" },
     { type: "range", label: "Game volume", min: 0, max: 100, step: 5, extra: volumeExtra,
       desc: "Volume of the game's music, voices and effects, from 0 to 100. Other apps keep theirs. The EXVS Overlay sets it when the game starts; while you play, change it in the overlay's Sound tab (Insert).",

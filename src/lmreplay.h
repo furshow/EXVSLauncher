@@ -127,6 +127,8 @@ static bool lmr_set_last_id(unsigned id) {
     return lmr_write(p, out);
 }
 
+#include "lmrclean.h"   // drops replays whose team points at a garbage player slot (they close the LM)
+
 static std::string lmr_server() {
     std::string a = Ini(L"lmnfig.ini").get("config", "Server");
     if (trim(a).empty()) a = card_server_setting();
@@ -177,6 +179,12 @@ static json lmreplay_sync(bool check_lm) {
     std::string lurl = s.value("list", "");
     int c = lurl.size() && lurl[0] == '/' ? lmr_get(ses, base + lurl, list, err) : 0;
     if (c != 200 || !lmr_svd1_ok(list)) return { {"ok", false}, {"error", "Couldn't download the replay list"} };
+    std::vector<std::string> dropped;
+    if (!lmr_clean_list(list, dropped)) log_line("global replays: couldn't read the list to check it, written as it came");
+    for (const std::string &d : dropped) {   // their .bin goes too (the removal below takes what isn't kept)
+        log_line("global replays: left out %s (a team points at a player slot with no valid data: it closes the LM)", d.c_str());
+        keep.erase(std::remove(keep.begin(), keep.end(), d), keep.end());
+    }
     if (!lmr_write(dir + L"replay_list.json", list)) return { {"ok", false}, {"error", "Couldn't write 29\\replay_global\\replay_list.json"} };
 
     int removed = 0;   // replays the server no longer lists

@@ -1756,6 +1756,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         return 0;
     }
     if (argc >= 4 && wcscmp(argv[1], L"--lmreplay-test") == 0) return lmreplay_selftest(argv[2], argv[3]);
+    if (argc >= 4 && wcscmp(argv[1], L"--lmreplay-clean") == 0) return lmreplay_clean_selftest(argv[2], argv[3]);
+    if (argc >= 4 && wcscmp(argv[1], L"--lmreplay-clean-dir") == 0) {
+        // --lmreplay-clean-dir <game dir> <out.json>: the "Clean bad replays" button on that folder, no window
+        init_dir(argv[2]);
+        std::string r = lmreplay_clean_local(false).dump(2);
+        if (FILE *f = _wfopen(argv[3], L"wb")) { fwrite(r.data(), 1, r.size(), f); fclose(f); }
+        return 0;
+    }
     if (argc >= 4 && wcscmp(argv[1], L"--steam-test") == 0) return steam_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--split-helper-test") == 0) {
         // --split-helper-test <game dir> <out.json>: the network helper without the UAC prompt (unelevated, so Windows
@@ -2005,6 +2013,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         async("syncReplaysNow", [](json) {
             set_busy("Syncing Global replays…");
             json r = lmreplay_sync(true);
+            set_busy("");
+            return r;
+        });
+        async("cleanBadReplays", [](json) {
+            set_busy("Checking replays…");
+            json r = lmreplay_clean_local(true);
             set_busy("");
             return r;
         });
