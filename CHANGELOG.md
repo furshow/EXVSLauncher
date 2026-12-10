@@ -4,6 +4,8 @@ All notable changes to EXVS Launcher. The release workflow (.github/workflows/bu
 section of the released version as the release notes.
 
 ## [Unreleased]
+
+## [1.11.0] - 2026-12-09
 - **Global replay sync no longer brings replays that close the Live Monitor.** A match recorded with fewer than 4
   players can keep garbage data in its empty player slots; when a team points at such a slot, LATEST REPLAYS (GLOBAL)
   closed the LM as soon as it scrolled to it. The sync now leaves those replays out of the list (and deletes their
@@ -13,6 +15,10 @@ section of the released version as the release notes.
   deleted, a player's own STORE replays are kept on disk.
 - The same check runs **by itself every time Play starts the Live Monitor** (after the Global sync), so a bad
   replay never stays on the list; the button is for doing it by hand.
+- **Live** list fixes: an ended live no longer fails to show ("cannot use value() with null"); a live that never got
+  to the battle is marked **Didn't start** instead of offering **Watch**, shows no empty unit boxes and isn't
+  counted in the live pill.
+- Still bundles **EXVS Overlay 1.4.0** (unchanged).
 
 ## [1.10.0] - 2026-12-09
 - **LiteMonitor comes with the launcher** (LiteMonitor 2.1.0, LazySheep's light Live Monitor, Furshow's fork): the
