@@ -89,6 +89,8 @@ h2 { font: 600 13px var(--head); text-transform: uppercase; letter-spacing: 1.6p
 .lv-empty { padding: 26px; text-align: center; }
 .lv-row.nobattle { opacity: .55; }
 .lv-row.nobattle .lv-pl img { filter: grayscale(1); }
+.lv-row.nobattle .lv-pl .ph { display: none; }   /* no battle, no units: no empty picture boxes */
+.lv-row.nobattle .lv-pl .ph { display: none; }   /* no battle, no units: no empty picture boxes */
 .lv-teams { display: flex; flex-wrap: wrap; gap: 10px 22px; }
 .lv-team { display: flex; flex-direction: column; gap: 6px; border-left: 3px solid var(--accent); padding-left: 9px; min-width: 210px; }
 .lv-team.win { border-color: #2e9d6b; } .lv-team.lose { border-color: #c0392b; } .lv-team.draw { border-color: #8a94a8; } .lv-team.b { border-color: #e0524a; }
@@ -1964,7 +1966,7 @@ function lvAgo(now, since, secs) {
 }
 function renderLive() {
   const r = lvLast, list = $("#lv-list"), watching = r && r.watching;
-  const n = r && r.ok ? r.playing.length + r.others.length : 0;
+  const n = r && r.ok ? r.playing.length + r.others.filter(o => !o.noBattle).length : 0;   // a live that never started is not counted
   const pill = $("#lv-pill"); pill.textContent = r && r.ok ? t("{n} live", { n }) : t("Off"); pill.className = "pill" + (n ? "" : " off");
   $("#lv-warn").textContent = r && !r.ok ? t(r.error || "Could not reach the card server") : ""; $("#lv-warn").hidden = !(r && !r.ok);
   $("#lv-watching").hidden = !watching;
