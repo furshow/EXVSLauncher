@@ -160,16 +160,30 @@ static json spect_names(const std::string &base, const char *file) {
     return m;
 }
 
+// A number field of an object, 0 when missing or not a number (the server sends null for some, e.g. rateBefore).
+static long long spect_num(const json &o, const char *k) {
+    auto it = o.is_object() ? o.find(k) : o.end();
+    return o.is_object() && it != o.end() && it->is_number() ? it->get<long long>() : 0;
+}
+
 static void spect_add_result(const std::string &base, const json &history, json &x) {
     if (!x.contains("players") || !history.is_array()) return;
-    const long long since = x.value("since", 0LL);
+    const long long since = spect_num(x, "since");
     std::vector<std::string> want;
     for (auto &side : x["players"]) for (auto &n : side) want.push_back(n.get<std::string>());
     for (auto &m : history) {
-        if (std::llabs(m.value("playedAt", 0LL) - since) > 120) continue;
+        if (!m.is_object() || std::llabs(spect_num(m, "playedAt") - since) > 120) continue;
+        // pointers into m itself: m.value(...) is a copy, and a pointer into it was left dangling once the loop ended
+        // ("cannot use value() with null" on the player's msId)
         auto find = [&](const std::string &n, bool &won) -> const json * {
-            for (auto &p : m.value("winners", json::array())) if (p.value("name", "") == n) { won = true; return &p; }
-            for (auto &p : m.value("losers", json::array())) if (p.value("name", "") == n) { won = false; return &p; }
+            for (const char *k : { "winners", "losers" }) {
+                auto it = m.find(k);
+                if (it == m.end() || !it->is_array()) continue;
+                for (auto &p : *it)
+                    if (p.is_object() && p.contains("name") && p["name"].is_string() && p["name"].get<std::string>() == n) {
+                        won = k[0] == 'w'; return &p;
+                    }
+            }
             return nullptr;
         };
         int hits = 0; bool w;
@@ -183,7 +197,7 @@ static void spect_add_result(const std::string &base, const json &history, json 
                 bool won = false; const json *p = find(n.get<std::string>(), won);
                 json e = { {"name", n} };
                 if (p) {
-                    long long id = p->value("msId", 0LL);
+                    long long id = spect_num(*p, "msId");
                     e["msId"] = id; e["unit"] = ms.value(std::to_string(id), "");
                     (won ? sw : sl)++;
                 }
@@ -194,11 +208,11 @@ static void spect_add_result(const std::string &base, const json &history, json 
             sides.push_back({ {"result", res}, {"players", ps} });
         }
         // a draw: the server says so, or (older servers) every side lost
-        if (m.value("draw", false) || (losses == (int)sides.size() && wins == 0))
+        if ((m.contains("draw") && m["draw"].is_boolean() && m["draw"].get<bool>()) || (losses == (int)sides.size() && wins == 0))
             for (auto &sd : sides) sd["result"] = "draw";
         x["sides"] = sides;
-        x["stage"] = stages.value(std::to_string(m.value("stageId", 0LL)), "");
-        x["mode"] = m.value("mode", "");
+        x["stage"] = stages.value(std::to_string(spect_num(m, "stageId")), "");
+        x["mode"] = m.contains("mode") && m["mode"].is_string() ? m["mode"] : json("");
         return;
     }
 }

@@ -1726,6 +1726,21 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     if (argc >= 4 && wcscmp(argv[1], L"--card-test") == 0) return card_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--profiles-test") == 0) return profiles_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--lite-test") == 0) return lite_selftest(argv[2], argv[3]);
+    if (argc >= 4 && wcscmp(argv[1], L"--spect-result-test") == 0) {   // <history.json> <out.json>: every match as an ended live
+        std::string hb; if (FILE *f = _wfopen(argv[2], L"rb")) { char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) hb.append(buf, n); fclose(f); }
+        json h = json::parse(hb, nullptr, false), out = json::array();
+        json hist = h.is_object() && h.contains("matches") ? h["matches"] : json::array();
+        for (auto &m : hist) {
+            json a = json::array(), b = json::array();
+            for (auto &p : m["winners"]) a.push_back(p["name"]);
+            for (auto &p : m["losers"]) b.push_back(p["name"]);
+            json x = { {"id", "t"}, {"since", m["playedAt"]}, {"ended", true}, {"players", json::array({a, b})} };
+            try { spect_add_result("", hist, x); } catch (const std::exception &e) { x["error"] = e.what(); }
+            out.push_back(x);
+        }
+        if (FILE *f = _wfopen(argv[3], L"wb")) { std::string d = out.dump(1); fwrite(d.data(), 1, d.size(), f); fclose(f); }
+        return 0;
+    }
     if (argc >= 4 && wcscmp(argv[1], L"--lmreplay-test") == 0) return lmreplay_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--steam-test") == 0) return steam_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--split-helper-test") == 0) {
