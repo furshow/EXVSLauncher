@@ -1733,6 +1733,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         }
         return 0;
     }
+    if (argc >= 4 && wcscmp(argv[1], L"--spect-list-test") == 0) {   // <game dir> <out.json>: the Live list as the page gets it
+        init_dir(argv[2]);
+        json r;
+        try { r = spect_list(); } catch (const std::exception &e) { r = { {"exception", e.what()} }; }
+        if (FILE *f = _wfopen(argv[3], L"wb")) { std::string d = r.dump(1); fwrite(d.data(), 1, d.size(), f); fclose(f); }
+        return 0;
+    }
     if (argc >= 4 && wcscmp(argv[1], L"--spect-result-test") == 0) {   // <history.json> <out.json>: every match as an ended live
         std::string hb; if (FILE *f = _wfopen(argv[2], L"rb")) { char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) hb.append(buf, n); fclose(f); }
         json h = json::parse(hb, nullptr, false), out = json::array();
