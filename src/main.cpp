@@ -34,7 +34,7 @@
 #include "overlay_version.h"   // OVERLAY_BUNDLED_VERSION, generated from ../EXVSOverlay/src/menu.h
 
 using json = nlohmann::json;
-static const char *VERSION = "1.10.0";
+static const char *VERSION = "1.11.0";
 
 // ---------------------------------------------------------------------------------------------
 // strings / paths
@@ -380,6 +380,7 @@ static json training_get_state();                // training.h
 static json replay_get_state();                  // replay.h
 static json lite_state();                        // litemonitor.h
 static json lmreplay_sync(bool check_lm);         // lmreplay.h
+static json lmreplay_clean_local(bool check_game); // lmrclean.h
 static void lmr_set_autoregister(bool on);        // lmreplay.h
 static void replay_set_record_small(bool on);     // replay.h
 
@@ -943,6 +944,13 @@ static json do_play(const std::string &mode, json state) {
         set_busy("Syncing Global replays…");
         json r = lmreplay_sync(true);
         if (!r.value("ok", false) && !r.value("unsupported", false)) log_line("global replay sync before play: %s", r.value("error", "").c_str());
+    }
+    // replays with a garbage player slot close the Live Monitor's replay lists (lmrclean.h): every list on this PC
+    // loses them before the game starts (the button in Settings does the same by hand); nothing to do = no change
+    if (want_lm) {
+        set_busy("Checking replays…");
+        json r = lmreplay_clean_local(true);
+        if (!r.value("ok", false)) log_line("bad replay check before play: %s", r.value("error", "").c_str());
     }
 
     if (jb(state["app"], "autoServer", false) && !server_running()) {
@@ -1726,7 +1734,44 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     if (argc >= 4 && wcscmp(argv[1], L"--card-test") == 0) return card_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--profiles-test") == 0) return profiles_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--lite-test") == 0) return lite_selftest(argv[2], argv[3]);
+    if (argc >= 3 && wcscmp(argv[1], L"--spect-battle-test") == 0) {   // <live file>...: prints battle / no battle (last 16 KB)
+        for (int i = 2; i < argc; i++) {
+            std::string d; if (FILE *f = _wfopen(argv[i], L"rb")) { char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) d.append(buf, n); fclose(f); }
+            printf("%s %s\n", narrow(argv[i]).c_str(), d.empty() ? "unreadable" : spect_tail_has_frames(d.size() > 16384 ? d.substr(d.size() - 16384) : d) ? "battle" : "no battle");
+        }
+        return 0;
+    }
+    if (argc >= 4 && wcscmp(argv[1], L"--spect-list-test") == 0) {   // <game dir> <out.json>: the Live list as the page gets it
+        init_dir(argv[2]);
+        json r;
+        try { r = spect_list(); } catch (const std::exception &e) { r = { {"exception", e.what()} }; }
+        if (FILE *f = _wfopen(argv[3], L"wb")) { std::string d = r.dump(1); fwrite(d.data(), 1, d.size(), f); fclose(f); }
+        return 0;
+    }
+    if (argc >= 4 && wcscmp(argv[1], L"--spect-result-test") == 0) {   // <history.json> <out.json>: every match as an ended live
+        std::string hb; if (FILE *f = _wfopen(argv[2], L"rb")) { char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) hb.append(buf, n); fclose(f); }
+        json h = json::parse(hb, nullptr, false), out = json::array();
+        json hist = h.is_object() && h.contains("matches") ? h["matches"] : json::array();
+        for (auto &m : hist) {
+            json a = json::array(), b = json::array();
+            for (auto &p : m["winners"]) a.push_back(p["name"]);
+            for (auto &p : m["losers"]) b.push_back(p["name"]);
+            json x = { {"id", "t"}, {"since", m["playedAt"]}, {"ended", true}, {"players", json::array({a, b})} };
+            try { spect_add_result("", hist, x); } catch (const std::exception &e) { x["error"] = e.what(); }
+            out.push_back(x);
+        }
+        if (FILE *f = _wfopen(argv[3], L"wb")) { std::string d = out.dump(1); fwrite(d.data(), 1, d.size(), f); fclose(f); }
+        return 0;
+    }
     if (argc >= 4 && wcscmp(argv[1], L"--lmreplay-test") == 0) return lmreplay_selftest(argv[2], argv[3]);
+    if (argc >= 4 && wcscmp(argv[1], L"--lmreplay-clean") == 0) return lmreplay_clean_selftest(argv[2], argv[3]);
+    if (argc >= 4 && wcscmp(argv[1], L"--lmreplay-clean-dir") == 0) {
+        // --lmreplay-clean-dir <game dir> <out.json>: the "Clean bad replays" button on that folder, no window
+        init_dir(argv[2]);
+        std::string r = lmreplay_clean_local(false).dump(2);
+        if (FILE *f = _wfopen(argv[3], L"wb")) { fwrite(r.data(), 1, r.size(), f); fclose(f); }
+        return 0;
+    }
     if (argc >= 4 && wcscmp(argv[1], L"--steam-test") == 0) return steam_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--split-helper-test") == 0) {
         // --split-helper-test <game dir> <out.json>: the network helper without the UAC prompt (unelevated, so Windows
@@ -1976,6 +2021,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         async("syncReplaysNow", [](json) {
             set_busy("Syncing Global replays…");
             json r = lmreplay_sync(true);
+            set_busy("");
+            return r;
+        });
+        async("cleanBadReplays", [](json) {
+            set_busy("Checking replays…");
+            json r = lmreplay_clean_local(true);
             set_busy("");
             return r;
         });
