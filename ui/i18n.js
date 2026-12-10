@@ -827,6 +827,8 @@
     ["Won", "Ganó", "胜", "勝利"],
     ["Lost", "Perdió", "负", "敗北"],
     ["Draw", "Empate", "平局", "引き分け"],
+    ["Didn't start", "No empezó", "未开始", "未開始"],
+    ["The battle didn't start (everyone left during the awakening selection)", "La batalla no empezó (todos salieron en la selección de despertar)", "对战未开始（所有人在觉醒选择时离开）", "バトルは始まりませんでした（覚醒選択中に全員が退出）"],
     ["In-store / LAN", "En tienda / LAN", "店内 / 局域网", "店内 / LAN"],
     ["Nobody is sharing a battle right now.", "Nadie está compartiendo una batalla ahora mismo.", "现在没有人在分享对战。", "今共有されている対戦はありません。"],
     ["Could not start watching", "No se pudo empezar a ver", "无法开始观战", "観戦を開始できませんでした"],

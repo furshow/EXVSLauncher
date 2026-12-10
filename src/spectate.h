@@ -217,6 +217,25 @@ static void spect_add_result(const std::string &base, const json &history, json 
     }
 }
 
+// Did an ended live get to the battle? A battle that never starts (the awakening selection isn't confirmed by every
+// player and they all leave, 2026-12-09 16:21) streams only 602 awakening records, no 601 frames. The game sends 601
+// until the battle ends, so they are at the end of the stream: its last 16 KB is searched for a record header with
+// channel 515 / method 601 (03 02 59 02). Once per ended live. -> false = no battle, true = battle or unknown
+static bool spect_tail_has_frames(const std::string &tail) {
+    static const char frame_rec[] = { 0x03, 0x02, 0x59, 0x02 };
+    return tail.find(std::string(frame_rec, 4)) != std::string::npos;
+}
+static bool spect_live_has_battle(const std::string &base, const std::string &id, long long bytes) {
+    static std::mutex mx; static std::map<std::string, bool> cache;
+    { std::lock_guard<std::mutex> l(mx); auto it = cache.find(id); if (it != cache.end()) return it->second; }
+    const long long off = bytes > 16384 ? bytes - 16384 : 0;
+    LmrSession ses; std::string body, err;
+    if (lmr_get(ses, base + "/ui/livestream/" + id + "?off=" + std::to_string(off), body, err, 32768) != 200 || body.empty()) return true;
+    const bool battle = spect_tail_has_frames(body);
+    std::lock_guard<std::mutex> l(mx); if (cache.size() > 200) cache.clear(); cache[id] = battle;
+    return battle;
+}
+
 // {ok, playing:[...from /ui/live, rooms with a live], others:[lives not linked to a room], watching, status}
 static json spect_list() {
     std::string base = lmr_server();
@@ -241,7 +260,10 @@ static json spect_list() {
                 if (std::find(linked.begin(), linked.end(), x.value("id", "")) == linked.end()) {
                     json players = spect_live_players(base, x.value("id", ""));
                     if (!players.is_null()) x["players"] = players;
-                    if (x.value("ended", false)) spect_add_result(base, history, x);
+                    if (x.value("ended", false)) {
+                        if (!spect_live_has_battle(base, x.value("id", ""), spect_num(x, "bytes"))) x["noBattle"] = true;
+                        else spect_add_result(base, history, x);
+                    }
                     others.push_back(x);
                 }
     }

@@ -1726,6 +1726,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     if (argc >= 4 && wcscmp(argv[1], L"--card-test") == 0) return card_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--profiles-test") == 0) return profiles_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--lite-test") == 0) return lite_selftest(argv[2], argv[3]);
+    if (argc >= 3 && wcscmp(argv[1], L"--spect-battle-test") == 0) {   // <live file>...: prints battle / no battle (last 16 KB)
+        for (int i = 2; i < argc; i++) {
+            std::string d; if (FILE *f = _wfopen(argv[i], L"rb")) { char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) d.append(buf, n); fclose(f); }
+            printf("%s %s\n", narrow(argv[i]).c_str(), d.empty() ? "unreadable" : spect_tail_has_frames(d.size() > 16384 ? d.substr(d.size() - 16384) : d) ? "battle" : "no battle");
+        }
+        return 0;
+    }
     if (argc >= 4 && wcscmp(argv[1], L"--spect-result-test") == 0) {   // <history.json> <out.json>: every match as an ended live
         std::string hb; if (FILE *f = _wfopen(argv[2], L"rb")) { char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) hb.append(buf, n); fclose(f); }
         json h = json::parse(hb, nullptr, false), out = json::array();

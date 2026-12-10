@@ -87,6 +87,8 @@ h2 { font: 600 13px var(--head); text-transform: uppercase; letter-spacing: 1.6p
 .lv-watching > div { flex: 1; }
 .lv-watching[hidden] { display: none; }
 .lv-empty { padding: 26px; text-align: center; }
+.lv-row.nobattle { opacity: .55; }
+.lv-row.nobattle .lv-pl img { filter: grayscale(1); }
 .lv-teams { display: flex; flex-wrap: wrap; gap: 10px 22px; }
 .lv-team { display: flex; flex-direction: column; gap: 6px; border-left: 3px solid var(--accent); padding-left: 9px; min-width: 210px; }
 .lv-team.win { border-color: #2e9d6b; } .lv-team.lose { border-color: #c0392b; } .lv-team.draw { border-color: #8a94a8; } .lv-team.b { border-color: #e0524a; }
@@ -853,7 +855,7 @@ async function call(name, ...args) {
       return { ok: true, now, server: "https://card.gexvslt.com", watching: mock.watching || null, status: mock.watching ? { state: "live", message: "battle, frame 1260" } : undefined, others: [{ id: "9f3ab2c41d07", room: 0, since: now - 50, seconds: 50, ended: false, bytes: 1, players: [["Furshow"], ["Roga"]] },
           { id: "08f97a3fb4a3", room: 58, since: now - 300, seconds: 128, ended: true, bytes: 1, players: [["Furshow"], ["Roga"]], stage: "廃棄コロニー (地球周辺)",
             sides: [{ result: "draw", players: [{ name: "Furshow", msId: 324, unit: "GUNDAM AERIAL (REBUILD)" }] }, { result: "draw", players: [{ name: "Roga", msId: 243, unit: "Extreme Gundam Leos II VS" }] }] },
-          { id: "77aa0c1d2e3f", room: 0, since: now - 400, seconds: 76, ended: true, bytes: 1, players: [["KuroChan", "SilverCrow11"], ["Furshow", "Yakuneko"]],
+          { id: "77aa0c1d2e3f", room: 0, since: now - 400, seconds: 76, ended: true, bytes: 1, noBattle: true, players: [["KuroChan", "SilverCrow11"], ["Furshow", "Yakuneko"]],
             sides: [{ result: "win", players: [{ name: "KuroChan", msId: 6, unit: "Zeta Gundam" }, { name: "SilverCrow11", msId: 330, unit: "Gaplant" }] }, { result: "lose", players: [{ name: "Furshow", msId: 324, unit: "GUNDAM AERIAL (REBUILD)" }, { name: "Yakuneko", msId: 243, unit: "Extreme Gundam Leos II VS" }] }] }],
         playing: [{ room: 12, world: "13", kind: "class", since: now - 95, bracket: false, live: "261170faeb70",
           sides: [{ humans: 2, cpu: false, players: [pl("Furshow", 5), pl("Roga", 4)] }, { humans: 1, cpu: true, players: [pl("RIBO", 3)] }] }] }; }
@@ -1969,14 +1971,15 @@ function renderLive() {
   const st = r && r.status, LV_ST = { starting: "Starting…", downloading: "Getting the battle from the card server…", live: "Live on the Live Monitor", done: "The battle ended", stopped: "Stopped", error: "Error" };
   $("#lv-status").textContent = st && st.state ? t(LV_ST[st.state] || st.state) + (st.message && st.state !== "done" ? " · " + t(st.message) : "") : t("Opening the Live Monitor…");
   if (!r || !r.ok) { list.innerHTML = ""; return; }
-  const row = (id, title, meta) => `<div class="net-card lv-row${watching === id ? " on" : ""}"><div class="vs">${title}<div class="meta">${meta}</div></div>
-    <button class="btn primary" data-watch="${esc(id)}"${watching || lvBusy ? " disabled" : ""}>${esc(t(watching === id ? "Watching" : "Watch"))}</button></div>`;
+  const row = (id, title, meta, nobattle) => `<div class="net-card lv-row${watching === id ? " on" : ""}${nobattle ? " nobattle" : ""}"><div class="vs">${title}<div class="meta">${meta}</div></div>
+    ${nobattle ? `<span class="pill off">${esc(t("Didn't start"))}</span>`
+      : `<button class="btn primary" data-watch="${esc(id)}"${watching || lvBusy ? " disabled" : ""}>${esc(t(watching === id ? "Watching" : "Watch"))}</button>`}</div>`;
   const rows = r.playing.map(p => row(p.live, lvTeams(lvRoomSides(p), r.server),
       `${esc(t(LV_KINDS[p.kind] || "Online"))}${p.bracket ? " · " + esc(t("Tournament")) : ""} · ${lvAgo(r.now, p.since)}`))
     .concat(r.others.map(o => row(o.id, o.sides ? lvTeams(o.sides, r.server)
         : o.players && (o.players[0].length || o.players[1].length) ? lvTeams(o.players.map(s => ({ players: s.map(n => ({ name: n })) })), r.server)
         : `<span class="sd">${esc(t("Battle"))} ${esc(o.id.slice(0, 4).toUpperCase())}</span>`,
-      `${esc(t(o.ended ? "Just ended (replay from the start)" : o.room ? "Online" : "In-store / LAN"))}${o.stage ? " · " + esc(o.stage) : ""} · ${lvAgo(r.now, o.since, o.seconds)}`)));
+      `${esc(t(o.noBattle ? "The battle didn't start (everyone left during the awakening selection)" : o.ended ? "Just ended (replay from the start)" : o.room ? "Online" : "In-store / LAN"))}${o.stage ? " · " + esc(o.stage) : ""} · ${lvAgo(r.now, o.since, o.seconds)}`, o.noBattle)));
   list.innerHTML = rows.length ? rows.join("") : `<div class="net-card lv-empty muted">${esc(t("Nobody is sharing a battle right now."))}</div>`;
   for (const b of list.querySelectorAll("[data-watch]")) b.onclick = () => lvWatch(b.dataset.watch);
 }
