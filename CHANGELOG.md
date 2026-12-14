@@ -5,6 +5,16 @@ section of the released version as the release notes.
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-13
+- **One serial per PC.** A game folder copied from a friend keeps the friend's serial, and two PCs with the same
+  serial break each other's online matches (they never connect, or one cancels the other's search). Before the game
+  starts, the launcher asks the card server whether another PC already uses this serial; if so, the server gives
+  this PC a new free one, the launcher saves it (Settings > Account > Serial) and a message shows the new serial.
+  Only a hash of the PC's Windows id is sent, never the id. No answer from the server = the game starts as always.
+  Not checked in Solo, with a local card server or with the online mode (Class Match G) on.
+- **Includes EXVS Overlay 1.6.0**: low latency present, shorter menu with (?) help, and the optional late frame
+  start, short wait rescue, catch-up, sub-frame sync and desync finder (see the overlay's release notes).
+
 ## [1.11.0] - 2026-12-09
 - **Global replay sync no longer brings replays that close the Live Monitor.** A match recorded with fewer than 4
   players can keep garbage data in its empty player slots; when a team points at such a slot, LATEST REPLAYS (GLOBAL)
