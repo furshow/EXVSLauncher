@@ -4,6 +4,9 @@ All notable changes to EXVS Launcher. The release workflow (.github/workflows/bu
 section of the released version as the release notes.
 
 ## [Unreleased]
+- **Replays are downloaded only from a valid HTTPS certificate.** The LM replay sync (and its file list) no longer
+  accepts any certificate over https, so nobody between the PC and the server can swap the replay files the game
+  reads. A group server with a self-signed certificate is reached with http:// instead.
 
 ## [1.12.0] - 2026-12-13
 - **One serial per PC.** A game folder copied from a friend keeps the friend's serial, and two PCs with the same
