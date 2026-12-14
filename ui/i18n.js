@@ -183,6 +183,8 @@
     ["Bad replays removed: {n}", "Repeticiones dañadas quitadas: {n}", "已移除损坏的回放：{n} 个", "壊れたリプレイを削除：{n} 本"],
     ["No bad replays found", "No se encontraron repeticiones dañadas", "未发现损坏的回放", "壊れたリプレイはありません"],
     ["Checking replays…", "Revisando repeticiones…", "正在检查回放…", "リプレイを確認中…"],
+    ["Checking the serial…", "Revisando el serial…", "正在检查序列号…", "シリアルを確認中…"],
+    ["Your serial was in use on another PC. New serial: ", "Tu serial lo usaba otra PC. Serial nuevo: ", "你的序列号已被另一台电脑使用。新序列号：", "このシリアルは別のPCで使われていました。新しいシリアル："],
     ["Close the game and the Live Monitor first", "Cierra antes el juego y el Live Monitor", "请先关闭游戏和 Live Monitor", "先にゲームと Live Monitor を閉じてください"],
     ["Syncing Global replays…", "Sincronizando repeticiones Global…", "正在同步 Global 回放…", "Global リプレイを同期中…"],
     ["Close the Live Monitor before syncing its replays", "Cierra el Live Monitor antes de sincronizar sus repeticiones", "同步回放前请先关闭 Live Monitor", "リプレイを同期する前に Live Monitor を閉じてください"],

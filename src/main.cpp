@@ -382,6 +382,7 @@ static json lite_state();                        // litemonitor.h
 static json lmreplay_sync(bool check_lm);         // lmreplay.h
 static json lmreplay_clean_local(bool check_game); // lmrclean.h
 static void lmr_set_autoregister(bool on);        // lmreplay.h
+static std::string serial_claim(const json &state); // serialclaim.h
 static void replay_set_record_small(bool on);     // replay.h
 
 // Game volume (Settings > Gameplay > Sound): [Overlay] volume / mute of EXVSOverlay.ini. The EXVS Overlay
@@ -922,6 +923,19 @@ static json do_play(const std::string &mode, json state) {
         return { {"ok", false}, {"error", "The game is already running"} };
     for (wchar_t ch : g_dir) if (ch >= 0x2E80) return { {"ok", false}, {"error", "The game folder path has non-Latin characters; the game can't start from there"} };
 
+    // one serial per PC: a copied game folder repeats another player's serial and breaks both players' online rooms;
+    // the card server then gives this PC a free one (serialclaim.h). Not in Solo, nor with the online mode on (the
+    // card server's admin allowed that serial by hand)
+    std::string new_serial;
+    if (want_client && !solo && !cmg_online()) {
+        set_busy("Checking the serial…");
+        new_serial = serial_claim(state);
+        if (!new_serial.empty()) {
+            log_line("serial %s is used by another PC on the card server: this PC now has %s", js(state["cfg"], "serial").c_str(), new_serial.c_str());
+            state["cfg"]["serial"] = new_serial;
+            Ini(L"SnowLauncher.ini").set("Game_Config", "Serial", new_serial);
+        }
+    }
     write_game_files(state);
     if (solo) {   // both sides on the loopback adapter (the loader takes IpAddress or InterfaceName, never both)
         for (const wchar_t *f : { L"config.ini", L"lmnfig.ini" })
@@ -983,7 +997,9 @@ static json do_play(const std::string &mode, json state) {
     if (!ok) return { {"ok", false}, {"error", "Could not start the game (see EXVSLauncher.log)"} };
     if (want_client) focus_game(CLIENT_EXE); else if (lm_default) focus_game(LM_EXE);
     for (int i = 0; i < 20 && !game_running(); i++) Sleep(500);
-    return { {"ok", true} };
+    json done_r = { {"ok", true} };
+    if (!new_serial.empty()) done_r["newSerial"] = new_serial;
+    return done_r;
 }
 
 // mode "client" / "lm" closes only that part (the Play button closes what the selected mode runs); "" = everything
@@ -1393,6 +1409,7 @@ static json pad_state_di(const std::string &name) {
 #include "profiles.h"   // card profiles and card server list
 #include "netextras.h"   // router port (UPnP), change cabinet and restart, server list probe
 #include "litemonitor.h"   // LiteMonitor inside the launcher: installed and kept up to date in the game folder
+#include "serialclaim.h"   // one serial per PC: the card server gives a copied serial a free one
 
 // ---------------------------------------------------------------------------------------------
 // Overlay (embedded EXVS Overlay DLL) and background picture
@@ -1903,6 +1920,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         async("play", [&](json a) {
             std::string mode = a.is_array() && !a.empty() && a[0].is_string() ? a[0].get<std::string>() : "client";
             json r = do_play(mode, last_state);
+            if (r.contains("newSerial")) last_state["cfg"]["serial"] = r["newSerial"];
             if (r.value("ok", false) && last_state["app"].value("closeOnPlay", false))
                 std::thread([&w] { Sleep(3000); w.dispatch([&w] { w.terminate(); }); }).detach();
             return r;

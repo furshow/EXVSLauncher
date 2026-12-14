@@ -1790,6 +1790,11 @@ $("#play-btn").onclick = async () => {
   const r = await call("play", S.app.mode);
   btn.disabled = false;
   if (r && r.ok === false) toast(r.error || "Could not start the game", true);
+  if (r && r.newSerial) {   // another PC on the card server had this serial: the server gave this PC a free one
+    S.cfg.serial = r.newSerial;
+    if (typeof renderCmg === "function") renderCmg();
+    toast(t("Your serial was in use on another PC. New serial: ") + r.newSerial);
+  }
 };
 // card server chip: the server of the card settings, local or remote; click = open its page in the browser
 function renderCardChip(c, localRunning) {
