@@ -5,6 +5,14 @@ section of the released version as the release notes.
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-15
+- **Replays are downloaded only from a valid HTTPS certificate.** The LM replay sync (and its file list) no longer
+  accepts any certificate over https, so nobody between the PC and the server can swap the replay files the game
+  reads. A group server with a self-signed certificate is reached with http:// instead.
+- **Includes EXVS Overlay 1.7.0**: menu in English, Spanish, Chinese and Japanese (it follows the launcher's language),
+  Netcode tab, optional fresher input, minimum delay, and **Watch** no longer stops about 10 seconds into the battle
+  (see the overlay's release notes).
+
 ## [1.12.0] - 2026-12-13
 - **One serial per PC.** A game folder copied from a friend keeps the friend's serial, and two PCs with the same
   serial break each other's online matches (they never connect, or one cancels the other's search). Before the game

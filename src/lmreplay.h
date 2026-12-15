@@ -41,9 +41,8 @@ static int lmr_get(LmrSession &ses, const std::string &url_utf8, std::string &bo
     if (c) r = WinHttpOpenRequest(c, L"GET", full.c_str(), NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
                                   uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0);
     if (r) {
-        // a group's server may have a self-signed certificate (replay data only, like the card server chip)
-        DWORD f = SECURITY_FLAG_IGNORE_UNKNOWN_CA | SECURITY_FLAG_IGNORE_CERT_DATE_INVALID | SECURITY_FLAG_IGNORE_CERT_CN_INVALID | SECURITY_FLAG_IGNORE_CERT_WRONG_USAGE;
-        WinHttpSetOption(r, WINHTTP_OPTION_SECURITY_FLAGS, &f, sizeof(f));
+        // the certificate is checked: these files go to the game (replays), so over https nobody in between may
+        // swap them. A server with a self-signed certificate is reached with http:// instead.
         if (WinHttpSendRequest(r, L"Cache-Control: no-cache\r\n", (DWORD)-1, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) && WinHttpReceiveResponse(r, NULL)) {
             DWORD st = 0, sz = sizeof(st);
             WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &st, &sz, WINHTTP_NO_HEADER_INDEX);
@@ -56,7 +55,12 @@ static int lmr_get(LmrSession &ses, const std::string &url_utf8, std::string &bo
                 body.append(buf.data(), n);
                 if (body.size() > limit) { err = "answer too big"; code = 0; break; }
             }
-        } else err = "no answer from " + narrow(host) + " (error " + std::to_string(GetLastError()) + ")";
+        } else {
+            DWORD e = GetLastError();
+            err = e == ERROR_WINHTTP_SECURE_FAILURE
+                ? "the HTTPS certificate of " + narrow(host) + " is not valid (use http:// for a self-signed server)"
+                : "no answer from " + narrow(host) + " (error " + std::to_string(e) + ")";
+        }
     } else err = "can't reach " + narrow(host);
     if (r) WinHttpCloseHandle(r);
     if (c) WinHttpCloseHandle(c);
