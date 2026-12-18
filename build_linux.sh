@@ -15,6 +15,10 @@ if [ "${SKIP_ASSETS:-0}" != 1 ]; then
   cp "$EXVS_OVERLAY_DIR/build/xinput9_1_0.dll" build/gen/xinput9_1_0.dll
   $PY tools/make_assets.py .
 fi
+# the overlay inside must be the version this launcher ships (overlay-version.txt), not just whatever was built last
+OV="$(tr -d ' \r\n' < overlay-version.txt)"
+grep -q -a "EXVSOverlayVersion=$OV;" build/gen/xinput9_1_0.dll && grep -q "\"$OV\"" build/gen/overlay_version.h || {
+  echo "build/gen has another EXVS Overlay version (overlay-version.txt says $OV): set EXVS_OVERLAY_DIR to a $OV checkout"; exit 1; }
 test -f build/gen/linux_res.S || { echo "build/gen/linux_res.S missing: run tools/make_assets.py"; exit 1; }
 $CXX -O2 -std=c++17 -Wall -Wno-unused-function -Wno-unused-variable -Wno-sign-compare -Wno-unused-but-set-variable \
   -Ithird_party/webview/core/include -Ithird_party/json -Ibuild/gen \
