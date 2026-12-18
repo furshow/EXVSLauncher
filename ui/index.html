@@ -273,6 +273,8 @@ select option { background: #0b0f19; }
 /* ---------- controller navigation ---------- */
 .gp { outline: 2px solid var(--accent-hi) !important; outline-offset: 3px; box-shadow: 0 0 0 6px rgba(47,140,255,0.18), 0 0 18px var(--accent-glow) !important; border-radius: 8px; }
 .pad-only { display: none; }
+/* Linux build: no splitscreen or N2N yet */
+body.linux [data-page="split"], body.linux #online-tabs [data-ot="n2n"], body.linux .win-only { display: none !important; }
 body.pad .pad-only { display: inline; }
 body.pad .kb-only { display: none; }
 .gb { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; font: 700 10.5px var(--head); color: #0a0d15; margin-right: 5px; vertical-align: 1px; }
@@ -994,6 +996,27 @@ function displayOptions(side, who) {
         return h; } }),
   ];
 }
+// Linux: how the game's Windows programs are run (EXVSLauncher.ini [Linux])
+const LINUX_RUNNERS = ["wine", "proton", "custom"];
+function linuxItems() {
+  const L = S.linux || (S.linux = {});
+  const protons = L.protons || [];
+  return [
+    { section: "Linux" },
+    cycle({ label: "Run Windows programs with", desc: "The game and its Windows tools (Live Monitor, card server, Mod Manager) are Windows programs: on Linux they run through Wine or Proton. Custom runs them with a command you give (for example umu-run).",
+      values: () => ["Wine", "Proton", "Custom command"], get: () => Math.max(0, LINUX_RUNNERS.indexOf(L.runner)), set: v => L.runner = LINUX_RUNNERS[v], rerender: true,
+      extra: () => (L.runner || "wine") === "wine" && L.wineFound === false ? `<p class="warn">${t("Wine wasn't found. Install it (for example: sudo apt install wine) or set its path below.")}</p>` :
+                   L.runner === "proton" && !protons.length && !L.proton ? `<p class="warn">${t("No Proton found in Steam. Install Proton from Steam (Library › Tools) or set the path of its proton script below.")}</p>` : "" }),
+    { type: "text", label: "Wine program", visible: () => (L.runner || "wine") === "wine", desc: "The wine program: wine (from PATH) or a full path, for example /opt/wine-staging/bin/wine.", get: () => L.wine, set: v => L.wine = v },
+    { type: "text", label: "Wine prefix", visible: () => (L.runner || "wine") === "wine", desc: "The Wine prefix folder (WINEPREFIX). Empty = Wine's default, ~/.wine.", get: () => L.prefix, set: v => L.prefix = v },
+    cycle({ label: "Proton version", visible: () => L.runner === "proton", desc: "The Proton Steam has installed that runs the game. Newest = the newest one found.",
+      values: () => ["Newest", ...protons.map(p => p.split("/").slice(-2, -1)[0])], get: () => Math.max(0, protons.indexOf(L.proton) + 1), set: v => L.proton = v ? protons[v - 1] : "" }),
+    { type: "text", label: "Proton prefix folder", visible: () => L.runner === "proton", desc: () => t("Where Proton keeps its Windows files for the game (STEAM_COMPAT_DATA_PATH). Empty = {p}.", { p: L.compatDefault || "" }), get: () => L.compatData, set: v => L.compatData = v },
+    { type: "text", label: "Command", visible: () => L.runner === "custom", desc: "The command that runs a Windows program; the program and its arguments go after it. For example: umu-run, or wine64.", get: () => L.command, set: v => L.command = v },
+    { type: "text", label: "Environment variables", desc: "Extra variables for the game, separated by spaces. For example: DXVK_HUD=fps PROTON_USE_WINED3D=1", get: () => L.env, set: v => L.env = v },
+    toggle({ label: "Wine log", desc: "Writes what Wine prints to EXVSLauncher.wine.log in the game folder. Useful when the game doesn't start.", get: () => L.log !== false, set: v => L.log = v }),
+  ];
+}
 const CATS = {
   graphics: { title: "Graphics", items: () => [
     ...displayOptions("client", "Game"),
@@ -1075,6 +1098,7 @@ const CATS = {
     { type: "text", label: "Boot token", desc: "Only needed by some servers.", get: () => S.cfg.bootToken, set: v => S.cfg.bootToken = v.trim() },
     toggle({ label: "Real card reader", desc: "Use a physical card reader connected to a COM port.", get: () => S.cfg.useRealCardReader, set: v => S.cfg.useRealCardReader = v }),
     { type: "text", label: "Card reader COM port", visible: () => S.cfg.useRealCardReader, desc: "For example COM3.", get: () => S.cfg.cardReaderComPort, set: v => S.cfg.cardReaderComPort = v.trim() },
+    ...(S.platform === "linux" ? linuxItems() : []),
   ]},
   launcher: { title: "Launcher", items: () => [
     { section: "Language" },
@@ -2649,6 +2673,7 @@ requestAnimationFrame(padLoop);
 (async function init() {
   S = await call("getState");
   setLang(S.app.lang || systemLang());
+  document.body.classList.toggle("linux", S.platform === "linux");
   S.ifaces = [...new Set([...(S.interfaces || []), S.cfg.client.iface, S.cfg.lm.iface].filter(Boolean))];
   for (const s of $$(".iface-sel")) s.innerHTML = [...new Set([...S.ifaces, S.n2n.iface].filter(Boolean))].map(n => `<option>${esc(n)}</option>`).join("");
   for (const s of $$(".net-sel")) s.innerHTML = S.ifaces.map(n => `<option>${esc(n)}</option>`).join("");

@@ -6,6 +6,12 @@
 // config.ini (Client), lmnfig.ini (Live Monitor) and card.ini, then run_iboost_*_mode_v4.exe is started.
 // Launcher-only options live in EXVSLauncher.ini.
 
+#ifdef _WIN32
+#define PLATFORM_WINDOWS 1
+#else
+#define PLATFORM_WINDOWS 0
+#endif
+#ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
@@ -17,6 +23,13 @@
 #include <dwmapi.h>
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
+#else
+// Linux: the Win32 calls the launcher uses, on POSIX (plat_linux.h); the game itself runs under Wine or Proton
+#include "plat_linux.h"
+#include <linux/joystick.h>
+#include <sys/ioctl.h>
+#include <gtk/gtk.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -56,7 +69,10 @@ static std::string trim(std::string s) {
 static bool truthy(const std::string &s) { std::string t = trim(s); return _stricmp(t.c_str(), "true") == 0 || t == "1"; }
 static const char *tf(bool b) { return b ? "True" : "False"; }
 
-static std::wstring g_dir;   // game folder, with trailing backslash
+static std::wstring g_dir;   // game folder, with trailing backslash (Linux: slash)
+#ifndef _WIN32
+static json g_linux_monitors = json::array();   // [{w, h, primary}] in pixels, read on the GTK thread at start
+#endif
 static std::wstring path_of(const wchar_t *name) { return g_dir + name; }
 static bool exists(const std::wstring &p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
 
@@ -174,8 +190,12 @@ static std::string g_lm_sel, g_server_sel;   // as stored in the ini
 static std::wstring abs_path(const std::string &p) {
     if (p.empty()) return L"";
     std::wstring w = widen(p);
+#ifdef _WIN32
     for (auto &c : w) if (c == L'/') c = L'\\';
     bool absolute = (w.size() > 2 && w[1] == L':') || (w.size() > 1 && w[0] == L'\\' && w[1] == L'\\');
+#else
+    bool absolute = !w.empty() && w[0] == L'/';
+#endif
     return absolute ? w : g_dir + w;
 }
 static std::string rel_path(const std::wstring &p) {   // relative to the game folder when inside it
@@ -240,14 +260,14 @@ static std::string start_server() {   // "" = ok (or already running), else an e
 // ---------------------------------------------------------------------------------------------
 static std::mutex g_mx;
 static std::string g_busy;
-static std::vector<std::string> g_log;          // N2N log lines
+static std::vector<std::string> g_logbuf;          // N2N log lines
 static std::atomic<bool> g_n2n_running{false}, g_n2n_connected{false};
 static std::string g_n2n_ip;
 static void set_busy(const std::string &s) { std::lock_guard<std::mutex> l(g_mx); g_busy = s; }
 static void n2n_log(const std::string &s) {
     std::lock_guard<std::mutex> l(g_mx);
-    g_log.push_back(s);
-    if (g_log.size() > 2000) g_log.erase(g_log.begin(), g_log.begin() + 500);
+    g_logbuf.push_back(s);
+    if (g_logbuf.size() > 2000) g_logbuf.erase(g_logbuf.begin(), g_logbuf.begin() + 500);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -410,6 +430,10 @@ static bool cmg_online();
 static void split_save_state(const json &sp);
 static json profiles_get_state(const json &cfg);             // profiles.h
 static void profiles_save_state(const json &p, const json &cfg);
+#ifndef _WIN32
+static json linux_get_state();                   // Linux part, below: how Windows programs are run
+static void linux_save_state(const json &l);
+#endif
 static json get_state() {
     Ini sl(L"SnowLauncher.ini"), cfg(L"config.ini"), card(L"card.ini"), me(L"EXVSLauncher.ini");
     bool have_sl = exists(sl.path);
@@ -517,16 +541,33 @@ static json get_state() {
     }
     s["interfaces"] = list_interfaces();
     {   // main monitor, to recommend a resolution
+#ifdef _WIN32
         MONITORINFO mi = { sizeof(mi) };
         GetMonitorInfoW(MonitorFromWindow(NULL, MONITOR_DEFAULTTOPRIMARY), &mi);
         s["monitor"] = { {"w", mi.rcMonitor.right - mi.rcMonitor.left}, {"h", mi.rcMonitor.bottom - mi.rcMonitor.top} };
+#else
+        json m = { {"w", 0}, {"h", 0} };
+        for (auto &x : g_linux_monitors) if (x.value("primary", false) || m["w"] == 0) m = { {"w", x["w"]}, {"h", x["h"]} };
+        s["monitor"] = m;
+#endif
     }
+    s["platform"] =
+#ifdef _WIN32
+        "windows";
+#else
+        "linux";
+    s["linux"] = linux_get_state();
+#endif
 
     std::string img = sl.get("AppSettings", "ImagePath");
     s["background"] = nullptr;
     if (!img.empty()) {
         std::wstring p = widen(img);
+#ifdef _WIN32
         if (p.size() < 2 || p[1] != L':') p = g_dir + p;
+#else
+        if (p.empty() || p[0] != L'/') p = g_dir + p;
+#endif
         if (!exists(p)) {   // SnowLauncher keeps the original extension when it copies the picture
             for (const wchar_t *e : { L".jpg", L".jpeg", L".png", L".webp" }) {
                 std::wstring q = p.substr(0, p.find_last_of(L'.')) + e;
@@ -616,6 +657,9 @@ static void save_state(const json &s) {
     me.set("N2N", "Interface", js(n, "iface"));
 
     if (s.contains("split") && s["split"].is_object()) split_save_state(s["split"]);
+#ifndef _WIN32
+    if (s.contains("linux") && s["linux"].is_object()) linux_save_state(s["linux"]);
+#endif
     if (s.contains("profiles")) profiles_save_state(s["profiles"], c);
 
     const json &a = s.at("app");
@@ -762,6 +806,7 @@ static void write_game_files(const json &s) {
 // ---------------------------------------------------------------------------------------------
 // Window placement (for players without the EXVS Overlay, which does this itself)
 // ---------------------------------------------------------------------------------------------
+#ifdef _WIN32
 struct FindWin { DWORD pid; HWND best; int area; };
 static BOOL CALLBACK find_win_cb(HWND h, LPARAM lp) {
     FindWin *f = (FindWin *)lp; DWORD pid;
@@ -857,6 +902,11 @@ static void focus_game(const wchar_t *exe) {
         }
     }).detach();
 }
+#else   // Linux: Wine and the desktop place and focus the game's window (the EXVS Overlay sizes it)
+static std::atomic<int> g_focus_pending{0};
+static void watch_window(const wchar_t *, int) {}
+static void focus_game(const wchar_t *) {}
+#endif
 
 // ---------------------------------------------------------------------------------------------
 // Play / stop
@@ -1032,6 +1082,7 @@ static std::wstring quote_arg(const std::string &s) {
 // the launcher creates, runs edge.exe and sends its output back through the pipe. The launcher can't touch an
 // elevated process, so it stops N2N through a named event. If the launcher is closed while the game runs, the
 // helper keeps N2N up (an online match must not drop) and stops it when the game closes.
+#ifdef _WIN32
 static const wchar_t *N2N_STOP_EVENT = L"Local\\EXVSLauncher.N2NStop";
 static const wchar_t *g_n2n_verb = L"runas";   // --n2n-test uses "open" (no UAC prompt)
 static HANDLE n2n_stop_event() {
@@ -1049,9 +1100,11 @@ static bool pipe_io(HANDLE h, bool write, void *buf, DWORD len, DWORD *done) {
     CloseHandle(ov.hEvent);
     return ok && *done > 0;
 }
+#endif
 
 static void init_dir(const wchar_t *override_dir);
 static HWND g_hwnd;   // main window (parent of the UAC prompt)
+#ifdef _WIN32
 static int n2n_helper(const wchar_t *dir, const wchar_t *pipe_name, DWORD launcher_pid) {
     init_dir(dir);
     HANDLE p = INVALID_HANDLE_VALUE;
@@ -1229,11 +1282,16 @@ static void n2n_stop() {
     for (int i = 0; i < 20 && !find_procs(L"edge.exe", true).empty(); i++) Sleep(100);
     kill_procs(L"edge.exe", true);      // fallback for an edge.exe this launcher may close itself
 }
+#else   // Linux: no N2N from the launcher yet (any VPN works: pick its adapter on the VPN / LAN tab)
+static json n2n_start(const json &) { return { {"ok", false}, {"error", "N2N isn't available in the Linux launcher yet: connect with your VPN and pick its adapter on the VPN / LAN tab"} }; }
+static void n2n_stop() {}
+#endif
 
 
 // ---------------------------------------------------------------------------------------------
 // Controllers (DirectInput): list devices and capture a button number for the mapping UI
 // ---------------------------------------------------------------------------------------------
+#ifdef _WIN32
 static IDirectInput8W *g_di;
 // g_hwnd is declared with the N2N helper
 static std::atomic<bool> g_capture_cancel{false};
@@ -1397,6 +1455,102 @@ static json pad_state_di(const std::string &name) {
     int pov = LOWORD(st.rgdwPOV[0]) == 0xFFFF ? -1 : (int)(st.rgdwPOV[0] / 100);   // degrees, -1 = centred
     return { {"connected", true}, {"buttons", b}, {"pov", pov}, {"x", st.lX}, {"y", st.lY} };
 }
+#else
+// Linux: the kernel's joystick devices (/dev/input/js*). Their names and button order (by key code) are the ones
+// Wine's DirectInput shows the game, so a button captured here is button N in the game too.
+static std::atomic<bool> g_capture_cancel{false};
+struct DevInfo { std::string path, name; };
+static std::vector<DevInfo> list_devices() {
+    std::vector<DevInfo> v;
+    for (int i = 0; i < 32; i++) {
+        std::string p = "/dev/input/js" + std::to_string(i);
+        int fd = open(p.c_str(), O_RDONLY | O_NONBLOCK);
+        if (fd < 0) continue;
+        char name[128] = "";
+        if (ioctl(fd, JSIOCGNAME(sizeof(name)), name) < 0 || !name[0]) snprintf(name, sizeof name, "Joystick %d", i);
+        close(fd);
+        v.push_back({ p, name });
+    }
+    return v;
+}
+struct JsDev { int fd = -1; std::string name, path; std::vector<bool> btn; std::vector<int> axis; std::vector<uint8_t> axmap; };
+static bool js_open(JsDev &d, const DevInfo &i) {
+    d.fd = open(i.path.c_str(), O_RDONLY | O_NONBLOCK);
+    if (d.fd < 0) return false;
+    unsigned char nb = 0, na = 0;
+    ioctl(d.fd, JSIOCGBUTTONS, &nb); ioctl(d.fd, JSIOCGAXES, &na);
+    d.name = i.name; d.path = i.path; d.btn.assign(nb, false); d.axis.assign(na, 0); d.axmap.assign(ABS_CNT, 0);
+    ioctl(d.fd, JSIOCGAXMAP, d.axmap.data());
+    return true;
+}
+static void js_close(JsDev &d) { if (d.fd >= 0) close(d.fd); d.fd = -1; }
+// reads what's waiting; buttons newly pressed (1-based) go to pressed. False = the device is gone.
+static bool js_pump(JsDev &d, std::vector<int> *pressed) {
+    js_event e;
+    for (;;) {
+        ssize_t n = read(d.fd, &e, sizeof e);
+        if (n != sizeof e) return !(n < 0 && errno == ENODEV);
+        bool init = e.type & JS_EVENT_INIT;
+        if ((e.type & ~JS_EVENT_INIT) == JS_EVENT_BUTTON && e.number < d.btn.size()) {
+            if (e.value && !d.btn[e.number] && !init && pressed) pressed->push_back(e.number + 1);
+            d.btn[e.number] = e.value != 0;
+        } else if ((e.type & ~JS_EVENT_INIT) == JS_EVENT_AXIS && e.number < d.axis.size()) d.axis[e.number] = e.value;
+    }
+}
+static json capture_button(const std::string &name, int timeout_ms) {
+    auto devs = list_devices();
+    if (devs.empty()) return { {"error", "No controller found"} };
+    std::vector<JsDev> open_devs;
+    for (auto &i : devs) { JsDev d; if (js_open(d, i)) { js_pump(d, NULL); open_devs.push_back(d); } else log_line("capture: can't open %s (%s)", i.path.c_str(), i.name.c_str()); }
+    if (open_devs.empty()) return { {"error", "Could not open the controller (is your user allowed to read /dev/input?)"} };
+    log_line("capture: listening to %zu controller(s), selected '%s'", open_devs.size(), name.c_str());
+    json result = { {"error", "No button pressed"} };
+    g_capture_cancel = false;
+    for (int t = 0; t < timeout_ms / 15 && !g_capture_cancel && result.contains("error"); t++) {
+        Sleep(15);
+        for (auto &d : open_devs) {
+            std::vector<int> hit;
+            if (d.fd < 0) continue;
+            if (!js_pump(d, &hit)) { js_close(d); continue; }
+            if (!hit.empty()) { result = { {"button", hit[0]}, {"device", d.name} }; log_line("capture: button %d on '%s'", hit[0], d.name.c_str()); break; }
+        }
+    }
+    if (g_capture_cancel) result = { {"cancelled", true} };
+    for (auto &d : open_devs) js_close(d);
+    return result;
+}
+static std::mutex g_pad_mtx;
+static JsDev g_pad;
+static DWORD g_pad_retry;
+static void pad_close() { js_close(g_pad); g_pad.name.clear(); }
+static json pad_state(const std::string &name) {
+    std::lock_guard<std::mutex> lk(g_pad_mtx);
+    if (g_pad.fd >= 0 && g_pad.name != name) pad_close();
+    if (g_pad.fd < 0) {
+        if (GetTickCount() < g_pad_retry) return { {"connected", false} };
+        g_pad_retry = GetTickCount() + 1500;
+        auto devs = list_devices();
+        const DevInfo *pick = NULL;
+        for (auto &d : devs) if (d.name == name) { pick = &d; break; }
+        if (!pick && name.empty() && !devs.empty()) pick = &devs[0];
+        if (!pick || !js_open(g_pad, *pick)) return { {"connected", false} };
+        g_pad.name = name;
+    }
+    if (!js_pump(g_pad, NULL)) { pad_close(); return { {"connected", false} }; }   // unplugged
+    json b = json::array();
+    for (size_t i = 0; i < g_pad.btn.size(); i++) if (g_pad.btn[i]) b.push_back((int)i + 1);
+    int hx = 0, hy = 0, x = 0, y = 0;
+    for (size_t i = 0; i < g_pad.axis.size(); i++) {
+        int code = g_pad.axmap[i], v = g_pad.axis[i];
+        if (code == ABS_HAT0X) hx = v > 0 ? 1 : v < 0 ? -1 : 0;
+        else if (code == ABS_HAT0Y) hy = v > 0 ? 1 : v < 0 ? -1 : 0;
+        else if (code == ABS_X) x = v * 1000 / 32767;
+        else if (code == ABS_Y) y = v * 1000 / 32767;
+    }
+    int pov = hx || hy ? ((int)lround(atan2((double)hx, (double)-hy) * 180.0 / 3.14159265358979) + 360) % 360 : -1;
+    return { {"connected", true}, {"buttons", b}, {"pov", pov}, {"x", x}, {"y", y} };
+}
+#endif
 
 #include "split.h"   // splitscreen (2-4 copies of the game on this PC)
 #include "classmatch.h"   // Class Match G (online mode switch)
@@ -1439,6 +1593,41 @@ static json remove_overlay() {
     log_line("overlay removed");
     return { {"ok", true} };
 }
+#ifndef _WIN32
+// GTK file dialog on the launcher window; "" = cancelled
+static std::string gtk_pick(const char *title, const std::vector<std::pair<const char *, std::vector<const char *>>> &filters, const std::string &start) {
+    GtkWidget *d = gtk_file_chooser_dialog_new(title, GTK_WINDOW(g_hwnd), GTK_FILE_CHOOSER_ACTION_OPEN, "_Cancel", GTK_RESPONSE_CANCEL, "_Open", GTK_RESPONSE_ACCEPT, NULL);
+    for (auto &fl : filters) {
+        GtkFileFilter *f = gtk_file_filter_new();
+        gtk_file_filter_set_name(f, fl.first);
+        for (const char *p : fl.second) gtk_file_filter_add_pattern(f, p);
+        gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
+    }
+    if (!start.empty()) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(d), start.c_str());
+    std::string out;
+    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) {
+        if (char *fn = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d))) { out = fn; g_free(fn); }
+    }
+    gtk_widget_destroy(d);
+    return out;
+}
+static json pick_exe() {   // {path} relative to the game folder when inside it; a Linux program can be picked too
+    std::string f = gtk_pick("Choose a program", { { "Programs (*.exe, Linux programs)", { "*.exe", "*.EXE", "*" } }, { "Windows programs (*.exe)", { "*.exe", "*.EXE" } } },
+                             narrow(g_dir.substr(0, g_dir.size() - 1)));
+    if (f.empty()) return { {"cancelled", true} };
+    return { {"path", rel_path(widen(f))} };
+}
+static json pick_background() {
+    std::string f = gtk_pick("Choose a picture", { { "Images (*.jpg, *.jpeg, *.png, *.webp)", { "*.jpg", "*.jpeg", "*.png", "*.webp", "*.JPG", "*.JPEG", "*.PNG", "*.WEBP" } } }, "");
+    if (f.empty()) return { {"cancelled", true} };
+    std::wstring src = widen(f), ext = src.substr(src.find_last_of(L'.'));
+    for (auto &c : ext) c = towlower(c);
+    std::wstring dst = path_of((L"LauncherImage" + ext).c_str());
+    if (src != dst && !CopyFileW(src.c_str(), dst.c_str(), FALSE)) return { {"error", "Could not copy the picture"} };
+    Ini(L"SnowLauncher.ini").set("AppSettings", "ImagePath", narrow(L"LauncherImage" + ext));
+    return { {"dataUrl", image_data_url(dst)} };
+}
+#else
 static json pick_exe() {   // {path} relative to the game folder when inside it
     wchar_t file[MAX_PATH] = L"";
     OPENFILENAMEW of = { sizeof(of) };
@@ -1462,10 +1651,12 @@ static json pick_background() {
     Ini(L"SnowLauncher.ini").set("AppSettings", "ImagePath", narrow(L"LauncherImage" + ext));
     return { {"dataUrl", image_data_url(dst)} };
 }
+#endif
 
 // ---------------------------------------------------------------------------------------------
 // main
 // ---------------------------------------------------------------------------------------------
+#ifdef _WIN32
 static void init_dir(const wchar_t *override_dir) {
     wchar_t p[MAX_PATH];
     if (override_dir) wcsncpy(p, override_dir, MAX_PATH - 1), p[MAX_PATH - 1] = 0;
@@ -1473,6 +1664,253 @@ static void init_dir(const wchar_t *override_dir) {
     g_dir = p;
     if (g_dir.back() != L'\\') g_dir += L'\\';
 }
+#else
+// Linux: the game folder is the launcher's folder, or --game-dir, or EXVS_GAME_DIR (an AppImage or a copy in
+// ~/bin can then be used for a game folder elsewhere); the real path, so Wine's paths compare equal
+static void init_dir(const wchar_t *override_dir) {
+    std::string d;
+    if (override_dir) d = plat_utf8(override_dir);
+    else if (const char *e = getenv("EXVS_GAME_DIR")) d = e;
+    else { d = plat_self_exe(); size_t s = d.find_last_of('/'); d = s == std::string::npos ? "." : d.substr(0, s); }
+    char rp[MAX_PATH];
+    if (realpath(plat_path(d).c_str(), rp)) d = rp;
+    g_dir = widen(d);
+    if (g_dir.empty() || g_dir.back() != L'/') g_dir += L'/';
+}
+#endif
+
+#ifndef _WIN32
+// ---------------------------------------------------------------------------------------------
+// Linux: how the game's Windows programs are run. EXVSLauncher.ini [Linux]:
+//   Runner  = wine (default) | proton | custom
+//   Wine    = the wine program (default "wine", from PATH)        Prefix = WINEPREFIX ("" = Wine's default, ~/.wine)
+//   Proton  = the "proton" script of a Proton folder ("" = the newest one Steam has)
+//   CompatData = Proton's prefix folder (STEAM_COMPAT_DATA_PATH, "" = ~/.local/share/EXVSLauncher/proton)
+//   Command = custom: the command that runs a Windows program, e.g. "umu-run" (the program and its arguments follow)
+//   Env     = extra variables for the game, "NAME=value NAME2=value"
+//   Log     = True: Wine's output goes to EXVSLauncher.wine.log in the game folder
+// The overlay is a DLL named xinput9_1_0.dll in the game folder: Wine only loads it with a native override, so
+// WINEDLLOVERRIDES always has xinput9_1_0=n,b.
+// ---------------------------------------------------------------------------------------------
+static std::string linux_home() { const char *h = getenv("HOME"); return h ? h : ""; }
+static std::vector<std::string> linux_steam_roots() {
+    std::vector<std::string> v;
+    for (const char *p : { "/.local/share/Steam", "/.steam/steam", "/.steam/root", "/.var/app/com.valvesoftware.Steam/.local/share/Steam" }) {
+        std::string r = linux_home() + p; char rp[MAX_PATH];
+        if (realpath(r.c_str(), rp) && std::find(v.begin(), v.end(), std::string(rp)) == v.end()) v.push_back(rp);
+    }
+    return v;
+}
+// Proton folders Steam has installed ("<library>/steamapps/common/Proton*/proton" and compatibilitytools.d)
+static std::vector<std::string> linux_protons() {
+    std::vector<std::string> out;
+    auto scan = [&](const std::string &dir, bool any_name) {
+        DIR *d = opendir(dir.c_str()); if (!d) return;
+        while (dirent *e = readdir(d)) {
+            std::string n = e->d_name;
+            if (n == "." || n == ".." || (!any_name && n.rfind("Proton", 0) != 0)) continue;
+            std::string p = dir + "/" + n + "/proton";
+            if (access(p.c_str(), X_OK) == 0) out.push_back(p);
+        }
+        closedir(d);
+    };
+    for (auto &r : linux_steam_roots()) { scan(r + "/steamapps/common", false); scan(r + "/compatibilitytools.d", true); }
+    std::sort(out.begin(), out.end(), [](const std::string &a, const std::string &b) {   // newest version first, Experimental last
+        auto key = [](const std::string &p) { std::string n = plat_base(p.substr(0, p.size() - 7)); return n; };
+        return cmp_version(key(a), key(b)) > 0 || (cmp_version(key(a), key(b)) == 0 && key(a) > key(b));
+    });
+    return out;
+}
+static std::vector<std::string> linux_words(const std::string &s) {   // "a 'b c' d" -> a, b c, d
+    std::vector<std::string> v; std::string cur; char q = 0; bool any = false;
+    for (char c : s) {
+        if (q) { if (c == q) q = 0; else cur += c; continue; }
+        if (c == '"' || c == '\'') { q = c; any = true; continue; }
+        if (c == ' ' || c == '\t') { if (any || !cur.empty()) v.push_back(cur); cur.clear(); any = false; continue; }
+        cur += c;
+    }
+    if (any || !cur.empty()) v.push_back(cur);
+    return v;
+}
+static std::string linux_compat_data(const Ini &me) {
+    std::string c = me.get("Linux", "CompatData");
+    return c.empty() ? linux_home() + "/.local/share/EXVSLauncher/proton" : c;
+}
+static void plat_runner(const std::string &exe, const std::vector<std::string> &args, bool console, std::vector<std::string> &argv, std::vector<std::string> &env) {
+    Ini me(L"EXVSLauncher.ini");
+    std::string runner = me.get("Linux", "Runner", "wine");
+    std::string overrides = "xinput9_1_0=n,b";
+    if (const char *o = getenv("WINEDLLOVERRIDES")) if (*o) overrides = std::string(o) + ";" + overrides;
+    env.push_back("WINEDLLOVERRIDES=" + overrides);
+    for (auto &kv : linux_words(me.get("Linux", "Env"))) if (kv.find('=') != std::string::npos && kv[0] != '=') env.push_back(kv);
+    if (runner == "proton") {
+        std::string proton = me.get("Linux", "Proton");
+        if (proton.empty()) { auto all = linux_protons(); if (!all.empty()) proton = all[0]; }
+        std::string data = linux_compat_data(me);
+        std::string mk = "mkdir -p '" + data + "'"; if (system(mk.c_str()) != 0) log_line("linux: could not create %s", data.c_str());
+        auto roots = linux_steam_roots();
+        env.push_back("STEAM_COMPAT_DATA_PATH=" + data);
+        if (!roots.empty()) env.push_back("STEAM_COMPAT_CLIENT_INSTALL_PATH=" + roots[0]);
+        argv = { proton.empty() ? "proton" : proton, "run", exe };
+    } else if (runner == "custom") {
+        argv = linux_words(me.get("Linux", "Command"));
+        if (argv.empty()) argv = { "wine" };
+        argv.push_back(exe);
+    } else {
+        std::string wine = me.get("Linux", "Wine", "wine"), prefix = me.get("Linux", "Prefix");
+        if (wine.empty()) wine = "wine";
+        if (!prefix.empty()) env.push_back("WINEPREFIX=" + prefix);
+        // a console program (a Live Monitor like LiteMonitor) opens in a console window of its own
+        argv = console ? std::vector<std::string>{ wine, "start", "/unix", exe } : std::vector<std::string>{ wine, exe };
+    }
+    for (auto &a : args) argv.push_back(a);
+    std::string line; for (auto &a : argv) line += (line.empty() ? "" : " ") + a;
+    log_line("linux: %s", line.c_str());
+}
+static std::string plat_runner_log() {
+    return Ini(L"EXVSLauncher.ini").getb("Linux", "Log", true) ? narrow(path_of(L"EXVSLauncher.wine.log")) : "";
+}
+static bool linux_on_path(const std::string &prog) {
+    if (prog.empty()) return false;
+    if (prog.find('/') != std::string::npos) return access(prog.c_str(), X_OK) == 0;
+    const char *p = getenv("PATH"); std::string path = p ? p : "/usr/bin:/bin";
+    for (size_t s = 0; s <= path.size();) {
+        size_t e = path.find(':', s); if (e == std::string::npos) e = path.size();
+        std::string d = path.substr(s, e - s);
+        if (!d.empty() && access((d + "/" + prog).c_str(), X_OK) == 0) return true;
+        s = e + 1;
+    }
+    return false;
+}
+static json linux_get_state() {
+    Ini me(L"EXVSLauncher.ini");
+    json protons = json::array();
+    for (auto &p : linux_protons()) protons.push_back(p);
+    std::string wine = me.get("Linux", "Wine", "wine");
+    return { {"runner", me.get("Linux", "Runner", "wine")}, {"wine", wine}, {"prefix", me.get("Linux", "Prefix")},
+             {"proton", me.get("Linux", "Proton")}, {"compatData", me.get("Linux", "CompatData")}, {"compatDefault", linux_compat_data(Ini(L"__none__.ini"))},
+             {"command", me.get("Linux", "Command")}, {"env", me.get("Linux", "Env")}, {"log", me.getb("Linux", "Log", true)},
+             {"protons", protons}, {"wineFound", linux_on_path(wine.empty() ? "wine" : wine)}, {"curlFound", linux_on_path("curl")} };
+}
+static void linux_save_state(const json &l) {
+    Ini me(L"EXVSLauncher.ini");
+    std::string r = js(l, "runner", "wine");
+    me.set("Linux", "Runner", r == "proton" || r == "custom" ? r : "wine");
+    for (const char *k : { "wine", "prefix", "proton", "compatData", "command", "env" }) {
+        std::string key = k; key[0] = (char)toupper((unsigned char)key[0]);
+        set_if_needed(me, "Linux", key.c_str(), trim(js(l, k)));
+    }
+    me.set("Linux", "Log", tf(jb(l, "log", true)));
+}
+// dark title bar, the app icon, centred, and the monitors (for the resolution advice and the splitscreen page)
+static void linux_window_setup(GtkWindow *win) {
+    g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", TRUE, NULL);
+    if (HANDLE r = FindResourceW(NULL, L"APPICON_PNG", NULL)) {
+        GdkPixbufLoader *l = gdk_pixbuf_loader_new();
+        if (gdk_pixbuf_loader_write(l, (const guchar *)LockResource(r), SizeofResource(NULL, r), NULL) && gdk_pixbuf_loader_close(l, NULL))
+            if (GdkPixbuf *pb = gdk_pixbuf_loader_get_pixbuf(l)) { gtk_window_set_icon(win, pb); gtk_window_set_default_icon(pb); }
+        g_object_unref(l);
+    }
+    json mons = json::array();
+    if (GdkDisplay *d = gdk_display_get_default()) {
+        GdkMonitor *prim = gdk_display_get_primary_monitor(d);
+        int n = gdk_display_get_n_monitors(d);
+        for (int i = 0; i < n; i++) {
+            GdkMonitor *m = gdk_display_get_monitor(d, i);
+            GdkRectangle g; gdk_monitor_get_geometry(m, &g);
+            int sc = gdk_monitor_get_scale_factor(m);
+            mons.push_back({ {"w", g.width * sc}, {"h", g.height * sc}, {"primary", m == prim || (!prim && i == 0)} });
+        }
+        GdkMonitor *m = prim ? prim : n ? gdk_display_get_monitor(d, 0) : NULL;
+        if (m) {   // centre the window on the main monitor
+            GdkRectangle wa; gdk_monitor_get_workarea(m, &wa);
+            int w = 1100, h = 680;   // the size asked for (GTK reports the new size only once the window is mapped)
+            if (w > wa.width || h > wa.height) { w = std::min(w, wa.width); h = std::min(h, wa.height); gtk_window_resize(win, w, h); }
+            gtk_window_move(win, wa.x + (wa.width - w) / 2, wa.y + (wa.height - h) / 2);
+        }
+    }
+    g_linux_monitors = mons;
+}
+// --linux-test [<game dir>] <out.json>: the Linux parts without a window (paths, INI files, processes, runner,
+// adapters, controllers, curl); writes a few files in the game folder: use a copy
+static int linux_selftest(const wchar_t *dir, const wchar_t *out) {
+    init_dir(dir);
+    json r;
+    r["gameDir"] = narrow(g_dir);
+    r["self"] = plat_self_exe();
+    r["linux"] = linux_get_state();
+    {   // INI: Windows rules (case, quotes, line endings kept, key deleted, new section)
+        std::wstring t = path_of(L"EXVSLauncher.linuxtest.ini");
+        if (FILE *f = _wfopen(t.c_str(), L"wb")) { fputs("[Config]\r\nMode = Client\r\nName=\"quoted\"\r\n\r\n[other]\r\nk=1\r\n", f); fclose(f); }
+        Ini ini(L"EXVSLauncher.linuxtest.ini");
+        json x;
+        x["mode"] = ini.get("config", "MODE"); x["quoted"] = ini.get("CONFIG", "name"); x["missing"] = ini.get("config", "nope", "def");
+        ini.set("config", "Mode", "LM"); ini.set("config", "New", "1"); ini.set("third", "a", "b"); ini.del("other", "k");
+        std::string text; if (FILE *f = _wfopen(t.c_str(), L"rb")) { char b[4096]; size_t n = fread(b, 1, sizeof b, f); text.assign(b, n); fclose(f); }
+        x["after"] = text;
+        DeleteFileW(t.c_str());
+        r["ini"] = x;
+    }
+    {   // a Windows-style path finds a file with other case
+        std::wstring d = g_dir + L"LinuxTest_Dir";
+        CreateDirectoryW(d.c_str(), NULL);
+        if (FILE *f = _wfopen((d + L"/File.TXT").c_str(), L"wb")) { fputs("x", f); fclose(f); }
+        r["caseLookup"] = exists(g_dir + L"linuxtest_dir\\file.txt");
+        DeleteFileW((d + L"/File.TXT").c_str()); rmdir(plat_path(d).c_str());
+    }
+    {   // runner command lines for each runner
+        json rn = json::object();
+        Ini me(L"EXVSLauncher.ini");
+        std::string before = me.get("Linux", "Runner");
+        for (const char *k : { "wine", "proton", "custom" }) {
+            me.set("Linux", "Runner", k);
+            if (!strcmp(k, "custom")) me.set("Linux", "Command", "umu-run --flag");
+            std::vector<std::string> a, e;
+            plat_runner(narrow(path_of(CLIENT_EXE)), { "arg 1" }, !strcmp(k, "wine"), a, e);
+            rn[k] = { {"argv", a}, {"env", e} };
+        }
+        if (before.empty()) me.del("Linux", "Runner"); else me.set("Linux", "Runner", before);
+        me.del("Linux", "Command");
+        r["runner"] = rn;
+    }
+    {   // a Linux program through CreateProcessW, waited for, found in the process list while it runs
+        PROCESS_INFORMATION pi = {};
+        bool ok = start_process(L"/bin/sleep", L"2", g_dir.substr(0, g_dir.size() - 1), 0, &pi);
+        r["spawn"] = ok;
+        if (ok) {
+            Sleep(200);
+            r["sleepListed"] = !find_procs(L"sleep").empty();
+            r["waitTimeout"] = WaitForSingleObject(pi.hProcess, 100) == WAIT_TIMEOUT;
+            r["waitDone"] = WaitForSingleObject(pi.hProcess, 5000) == WAIT_OBJECT_0;
+            DWORD code = 1; GetExitCodeProcess(pi.hProcess, &code); r["exitCode"] = code;
+            CloseHandle(pi.hProcess);
+        }
+        r["exeType"] = { {"self", (unsigned long long)SHGetFileInfoW(widen(plat_self_exe()).c_str(), 0, NULL, 0, SHGFI_EXETYPE)} };
+    }
+    r["interfaces"] = list_interfaces();
+    DWORD idx = 0; in_addr a; inet_pton(AF_INET, "1.1.1.1", &a);
+    r["bestInterface"] = GetBestInterface(a.s_addr, &idx) == NO_ERROR ? (int)idx : -1;
+    r["internetIface"] = cmg_internet_iface();
+    json devs = json::array(); for (auto &d : list_devices()) devs.push_back(d.name + " (" + d.path + ")");
+    r["controllers"] = devs;
+    r["sha256_abc"] = lite_sha256("abc", 3);
+    { unsigned char dg[20]; std::vector<unsigned char> x = { 'a', 'b', 'c' }; sha1_of(x, {}, dg); char h[41]; for (int i = 0; i < 20; i++) sprintf(h + i * 2, "%02x", dg[i]); r["sha1_abc"] = h; }
+    r["machine"] = serial_machine_id();
+    std::string body, err;
+    r["httpsGitHub"] = https_get(std::string("https://api.github.com/repos/") + UPDATE_REPO + "/releases/latest", L"application/vnd.github+json",
+                                 [&](const char *d, DWORD n) { body.append(d, n); return true; }, err) ? json(json::parse(body, nullptr, false).value("tag_name", "?")) : json("error: " + err);
+    r["updateCheck"] = check_update();
+    r["cardProbeNothing"] = card_probe("http://127.0.0.1:9/");
+    r["resources"] = { {"overlay", SizeofResource(NULL, FindResourceW(NULL, L"OVERLAY_DLL", NULL))}, {"lite", SizeofResource(NULL, FindResourceW(NULL, L"LITEMONITOR_EXE", NULL))},
+                       {"icon", SizeofResource(NULL, FindResourceW(NULL, L"APPICON_PNG", NULL))} };
+    json st = get_state(); st["background"] = nullptr;
+    r["stateKeys"] = json::array(); for (auto it = st.begin(); it != st.end(); ++it) r["stateKeys"].push_back(it.key());
+    r["platform"] = st["platform"];
+    FILE *f = _wfopen(out, L"wb"); if (!f) return 2;
+    std::string t = r.dump(2); fwrite(t.data(), 1, t.size(), f); fclose(f);
+    return 0;
+}
+#endif
 
 static int selftest(const wchar_t *dir, const wchar_t *out) {
     // --selftest <game dir> <out.json>: exercise state/ini logic on a copy of a game folder, no window
@@ -1492,6 +1930,7 @@ static int selftest(const wchar_t *dir, const wchar_t *out) {
     return 0;
 }
 
+#ifdef _WIN32
 static int n2n_test(const wchar_t *dir, const wchar_t *out) {
     // --n2n-test <game dir> <out.json>: connect and disconnect N2N through the helper without the UAC prompt
     // (the helper runs unelevated, so use it with a stand-in edge.exe), no window
@@ -1509,7 +1948,7 @@ static int n2n_test(const wchar_t *dir, const wchar_t *out) {
     for (int i = 0; i < 100 && g_n2n_running; i++) Sleep(100);
     r["runningAfterStop"] = (bool)g_n2n_running;
     r["edgeAfterStop"] = !find_procs(L"edge.exe", true).empty();
-    { std::lock_guard<std::mutex> l(g_mx); r["log"] = g_log; }
+    { std::lock_guard<std::mutex> l(g_mx); r["log"] = g_logbuf; }
     FILE *f = _wfopen(out, L"wb");
     if (!f) return 2;
     std::string t = r.dump(2); fwrite(t.data(), 1, t.size(), f); fclose(f);
@@ -1549,7 +1988,25 @@ static int split_selftest(const wchar_t *dir, const wchar_t *out) {
     return 0;
 }
 
-static HANDLE g_mtx;   // single instance
+#endif
+
+static HANDLE g_mtx;   // single instance (Windows: a named mutex)
+#ifndef _WIN32
+static int g_lock_fd = -1;   // Linux: a lock file in the user's runtime folder
+static bool take_single_instance() {
+    const char *rt = getenv("XDG_RUNTIME_DIR");
+    std::string p = std::string(rt && *rt ? rt : "/tmp") + "/EXVSLauncher-" + std::to_string(getuid()) + ".lock";
+    g_lock_fd = open(p.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    return g_lock_fd < 0 || lockf(g_lock_fd, F_TLOCK, 0) == 0;
+}
+#endif
+static void release_single_instance() {
+#ifdef _WIN32
+    if (g_mtx) { ReleaseMutex(g_mtx); CloseHandle(g_mtx); g_mtx = NULL; }
+#else
+    if (g_lock_fd >= 0) { close(g_lock_fd); g_lock_fd = -1; }
+#endif
+}
 
 // ---------------------------------------------------------------------------------------------
 // Splash screen. webview shows its window (640x480, white) right away and then waits for WebView2 to start, so the
@@ -1557,6 +2014,7 @@ static HANDLE g_mtx;   // single instance
 // dropped) and shows this splash instead. The page calls uiReady() once it has rendered; then the main window is
 // shown under the splash and the splash goes away.
 // ---------------------------------------------------------------------------------------------
+#ifdef _WIN32
 static HWND g_splash;
 static bool g_hold_main = false;
 static WNDPROC g_wv_proc;
@@ -1729,13 +2187,35 @@ static int splash_test(const wchar_t *bmp_out, const wchar_t *json_out) {
     return 0;
 }
 
+#else
+static void main_window_ready() {}   // Linux: GTK shows the window when the page is ready enough
+#endif
+
+#ifdef _WIN32
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     int argc; wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+#else
+static int launcher_main(int argc, wchar_t **argv);
+int main(int argc, char **argv) {
+    static std::vector<std::wstring> wa;
+    static std::vector<wchar_t *> wp;
+    for (int i = 0; i < argc; i++) wa.push_back(plat_wide(argv[i]));
+    for (auto &w : wa) wp.push_back(&w[0]);
+    wp.push_back(NULL);
+    signal(SIGPIPE, SIG_IGN);
+    return launcher_main(argc, wp.data());
+}
+static int launcher_main(int argc, wchar_t **argv) {
+#endif
     if (argc >= 4 && wcscmp(argv[1], L"--selftest") == 0) return selftest(argv[2], argv[3]);
+#ifdef _WIN32
     if (argc >= 5 && wcscmp(argv[1], L"--n2n-helper") == 0) return n2n_helper(argv[2], argv[3], wcstoul(argv[4], NULL, 10));
     if (argc >= 4 && wcscmp(argv[1], L"--n2n-test") == 0) return n2n_test(argv[2], argv[3]);
     if (argc >= 5 && wcscmp(argv[1], L"--split-helper") == 0) return split_helper(argv[2], argv[3], wcstoul(argv[4], NULL, 10));
     if (argc >= 4 && wcscmp(argv[1], L"--split-selftest") == 0) return split_selftest(argv[2], argv[3]);
+#else
+    if (argc >= 3 && wcscmp(argv[1], L"--linux-test") == 0) return linux_selftest(argc >= 4 ? argv[2] : NULL, argv[argc - 1]);
+#endif
     if (argc >= 4 && wcscmp(argv[1], L"--training-test") == 0) return training_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--replay-test") == 0) return replay_selftest(argv[2], argv[3]);
     if (argc >= 4 && wcscmp(argv[1], L"--volume-test") == 0) {   // --volume-test <game dir> <out.json>: EXVSOverlay.ini volume / mute
@@ -1790,6 +2270,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         return 0;
     }
     if (argc >= 4 && wcscmp(argv[1], L"--steam-test") == 0) return steam_selftest(argv[2], argv[3]);
+#ifdef _WIN32
     if (argc >= 4 && wcscmp(argv[1], L"--split-helper-test") == 0) {
         // --split-helper-test <game dir> <out.json>: the network helper without the UAC prompt (unelevated, so Windows
         // refuses the change): checks the pipe, the PowerShell scripts and the error path. Changes nothing.
@@ -1810,6 +2291,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         return 0;
     }
     if (argc >= 5 && wcscmp(argv[1], L"--splash-test") == 0) { init_dir(argv[2]); CoInitializeEx(NULL, COINIT_APARTMENTTHREADED); return splash_test(argv[3], argv[4]); }
+#endif
     if (argc >= 3 && wcscmp(argv[1], L"--update-test") == 0) {   // --update-test <out.json> [install]: check (+ download and swap), no window
         init_dir(NULL);
         json r = { {"check", check_update()} };
@@ -1823,17 +2305,22 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     std::wstring uitest_out = uitest ? argv[3] : L"";
     init_dir(uitest || (argc >= 3 && wcscmp(argv[1], L"--game-dir") == 0) ? argv[2] : NULL);
 
+#ifdef _WIN32
     g_mtx = uitest ? NULL : CreateMutexW(NULL, TRUE, L"EXVSLauncher.SingleInstance");
     if (!uitest && GetLastError() == ERROR_ALREADY_EXISTS) {
         HWND other = FindWindowW(NULL, L"EXVS Launcher");
         if (other) { ShowWindow(other, SW_RESTORE); SetForegroundWindow(other); }
         return 0;
     }
+#else
+    if (!uitest && !take_single_instance()) { fprintf(stderr, "EXVS Launcher is already running\n"); return 0; }
+#endif
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     log_line("---- EXVS Launcher %s started in %s", VERSION, narrow(g_dir).c_str());
     if (!uitest) { cleanup_update_files(); lite_sync(); }
 
     try {
+#ifdef _WIN32
         HWND test_parent = NULL;
         if (uitest) {   // a window that is never shown; webview doesn't show windows it doesn't own
             WNDCLASSW wc = {}; wc.lpfnWndProc = DefWindowProcW; wc.hInstance = GetModuleHandleW(NULL); wc.lpszClassName = L"EXVSLauncherTest";
@@ -1848,6 +2335,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         webview::webview w(false, uitest ? (void *)&test_parent : nullptr);
         if (g_cbt) { UnhookWindowsHookEx(g_cbt); g_cbt = NULL; }
         if (!uitest) g_ready_timer = SetTimer(NULL, 0, 15000, [](HWND, UINT, UINT_PTR, DWORD) { main_window_ready(); });   // the page never said it's ready
+#else
+        if (!getenv("WEBKIT_DISABLE_DMABUF_RENDERER")) setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 0);   // blank page on some GPU drivers otherwise
+        webview::webview w(false, nullptr);
+#endif
         w.bind("uiReady", [](const std::string &) { main_window_ready(); return std::string("{}"); });
         w.set_title("EXVS Launcher");
         w.set_size(1100, 680, WEBVIEW_HINT_NONE);
@@ -1874,8 +2365,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
                    "  r.save = await saveState(Object.assign({}, S, {background: null, interfaces: null}));"
                    "  r.playButton = document.querySelector('#play-btn').textContent.trim(); r.hasHost = HAS_HOST;"
                    "} catch (e) { r.errors.push('test: ' + e); } __report(r); }, 4000);");
+#ifdef _WIN32
             SetTimer(NULL, 0, 30000, [](HWND, UINT, UINT_PTR, DWORD) { ExitProcess(3); });   // safety net
+#else
+            std::thread([] { Sleep(30000); _exit(3); }).detach();   // safety net
+#endif
         }
+#ifdef _WIN32
         BOOL dark = TRUE; DwmSetWindowAttribute(g_hwnd, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &dark, sizeof(dark));
         COLORREF cap = RGB(8, 10, 17); DwmSetWindowAttribute(g_hwnd, 35 /*DWMWA_CAPTION_COLOR*/, &cap, sizeof(cap));
         HICON icon = LoadIconW(GetModuleHandleW(NULL), L"APPICON");
@@ -1883,6 +2379,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         RECT wa; SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
         RECT r; GetWindowRect(g_hwnd, &r);
         SetWindowPos(g_hwnd, NULL, wa.left + ((wa.right - wa.left) - (r.right - r.left)) / 2, wa.top + ((wa.bottom - wa.top) - (r.bottom - r.top)) / 2, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+#else
+        linux_window_setup(GTK_WINDOW(g_hwnd));
+#endif
 
         auto arg0 = [](const std::string &req) { json a = json::parse(req, nullptr, false); return a.is_array() && !a.empty() ? a[0] : json(); };
         auto async = [&w](const char *name, std::function<json(json)> fn) {
@@ -1907,9 +2406,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
             json a = arg0(req); size_t from = a.is_number() ? a.get<size_t>() : 0;
             std::lock_guard<std::mutex> l(g_mx);
             json log = json::array();
-            for (size_t i = from; i < g_log.size(); i++) log.push_back(g_log[i]);
+            for (size_t i = from; i < g_logbuf.size(); i++) log.push_back(g_logbuf[i]);
             json st = { {"client", !find_procs(CLIENT_EXE, true).empty()}, {"lm", lm_running()},
-                        {"server", server_running()}, {"busy", g_busy}, {"update", update_progress()}, {"log", log}, {"logTotal", g_log.size()},
+                        {"server", server_running()}, {"busy", g_busy}, {"update", update_progress()}, {"log", log}, {"logTotal", g_logbuf.size()},
                         {"n2n", { {"running", (bool)g_n2n_running}, {"connected", (bool)g_n2n_connected}, {"ip", g_n2n_ip} }} };
             st["split"] = split_status();
             st["training"] = training_status();
@@ -1963,7 +2462,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
             if (game_running()) return json({ {"ok", false}, {"error", "Close the game before updating the launcher"} });
             json r = install_update();
             if (!r.value("ok", false)) return r;
-            if (g_mtx) { ReleaseMutex(g_mtx); CloseHandle(g_mtx); g_mtx = NULL; }
+            release_single_instance();
             if (!start_new_launcher()) { r = { {"ok", false}, {"error", "Updated. Start EXVS Launcher again to use the new version."} }; return r; }
             std::thread([&w] { Sleep(700); w.dispatch([&w] { w.terminate(); }); }).detach();
             return r;
@@ -2023,7 +2522,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
             if (game_running()) return json({ {"ok", false}, {"error", "Close the game first: the launcher opens again from Steam"} });
             json r = steam_open();
             if (!r.value("ok", false)) return r;
-            if (g_mtx) { ReleaseMutex(g_mtx); CloseHandle(g_mtx); g_mtx = NULL; }   // the copy Steam starts must not find this one
+            release_single_instance();   // the copy Steam starts must not find this one
             std::thread([&w] { Sleep(300); w.dispatch([&w] { w.terminate(); }); }).detach();
             return r;
         });
@@ -2073,15 +2572,19 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         w.run();
     } catch (const std::exception &e) {
         log_line("fatal: %s", e.what());
+#ifdef _WIN32
         if (g_cbt) { UnhookWindowsHookEx(g_cbt); g_cbt = NULL; }
         if (g_splash) { DestroyWindow(g_splash); g_splash = NULL; }
         MessageBoxW(NULL, (L"EXVS Launcher could not start:\n" + widen(e.what()) +
                            L"\n\nIt needs the Microsoft Edge WebView2 Runtime (included in Windows 11).").c_str(), L"EXVS Launcher", MB_ICONERROR);
+#else
+        fprintf(stderr, "EXVS Launcher could not start: %s\nIt needs GTK 3 and WebKitGTK 4.1 (libwebkit2gtk-4.1).\n", e.what());
+#endif
         return 1;
     }
     for (int i = 0; i < 300 && g_focus_pending > 0; i++) Sleep(200);   // a pending "bring the game to the front"
     // keep N2N up if the game is still running (closing the launcher must not drop an online match)
     if (g_n2n_running && !game_running()) n2n_stop();
-    if (g_mtx) ReleaseMutex(g_mtx);
+    release_single_instance();
     return 0;
 }

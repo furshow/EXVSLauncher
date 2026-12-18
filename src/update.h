@@ -9,8 +9,10 @@
 // The new launcher bundles the matching EXVS Overlay, so its Play page then offers the overlay update.
 // The .old.exe is deleted by the next start. EXVS_NO_UPDATE=1 turns the check off.
 #pragma once
+#ifdef _WIN32
 #include <winhttp.h>
 #include <bcrypt.h>
+#endif
 #include <functional>
 
 #ifdef EXVS_TEST_UPDATE_REPO   // test builds only
@@ -113,9 +115,18 @@ static json check_update() {
     if (rel.contains("assets") && rel["assets"].is_array())
         for (const json &a : rel["assets"]) {
             std::string n = a.value("name", "");
+#ifdef _WIN32
             if (n.size() > 4 && _stricmp(n.c_str() + n.size() - 4, ".exe") == 0) { exe = &a; break; }
+#else   // the Linux build: the bare program, e.g. EXVS-Launcher-linux-x64
+#if defined(__aarch64__)
+            const char *want = "-linux-arm64";
+#else
+            const char *want = "-linux-x64";
+#endif
+            if (n.size() > strlen(want) && n.compare(n.size() - strlen(want), std::string::npos, want) == 0) { exe = &a; break; }
+#endif
         }
-    if (!exe) { log_line("update %s has no .exe", tag.c_str()); return out; }
+    if (!exe) { log_line("update %s has no program for this system", tag.c_str()); return out; }
     std::string url = exe->value("browser_download_url", ""), digest = exe->value("digest", "");
     if (url.rfind("https://", 0) != 0) return out;
     json info = { {"version", ver}, {"tag", tag}, {"url", url}, {"size", exe->value("size", 0LL)},
@@ -129,7 +140,13 @@ static json check_update() {
 
 static std::wstring self_exe() { wchar_t p[MAX_PATH]; GetModuleFileNameW(NULL, p, MAX_PATH); return p; }
 static std::wstring sibling(const std::wstring &exe, const wchar_t *suffix) {   // "...\EXVS Launcher.exe" -> "...\EXVS Launcher<suffix>"
-    size_t dot = exe.find_last_of(L'.');
+    size_t dot = exe.find_last_of(L'.'), sep = exe.find_last_of(L"\\/");
+    if (sep != std::wstring::npos && dot != std::wstring::npos && dot < sep) dot = std::wstring::npos;   // a dot in a folder name
+#ifndef _WIN32
+    dot = std::wstring::npos;   // Linux programs have no extension: "exvs-launcher" -> "exvs-launcher.new"
+    std::wstring sfx = suffix; if (sfx.size() > 4 && sfx.compare(sfx.size() - 4, 4, L".exe") == 0) sfx.resize(sfx.size() - 4);
+    return exe + sfx;
+#endif
     return (dot == std::wstring::npos ? exe : exe.substr(0, dot)) + suffix;
 }
 
@@ -178,7 +195,12 @@ static json install_update() {
     if (!ok) problem = "Download failed: " + err;
     else if (size && got != size) problem = "The download is incomplete (" + std::to_string(got) + " of " + std::to_string(size) + " bytes)";
     else if (!expect.empty() && _stricmp(hex.c_str(), expect.c_str()) != 0) problem = "The downloaded file is damaged (SHA-256 doesn't match)";
+#ifdef _WIN32
     else if (rd != 2 || mz[0] != 'M' || mz[1] != 'Z') problem = "The downloaded file isn't a Windows program";
+#else
+    else if (rd != 2 || mz[0] != 0x7f || mz[1] != 'E') problem = "The downloaded file isn't a Linux program";
+    else chmod(plat_path(plat_utf8(nw)).c_str(), 0755);
+#endif
     if (!problem.empty()) { DeleteFileW(nw.c_str()); log_line("update failed: %s", problem.c_str()); return { {"ok", false}, {"error", problem} }; }
 
     DeleteFileW(old.c_str());
@@ -198,11 +220,25 @@ static json install_update() {
 
 // Starts the (new) exe with the same arguments. The single-instance mutex must be released first.
 static bool start_new_launcher() {
+#ifndef _WIN32
+    {   // the same command line; the new program runs on its own (setsid) once this one exits
+        std::string me = plat_utf8(self_exe());
+        std::vector<std::string> argv = { me };
+        if (FILE *f = fopen("/proc/self/cmdline", "rb")) {
+            std::string all; char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) all.append(b, n); fclose(f);
+            std::vector<std::string> parts; size_t s = 0;
+            for (size_t i = 0; i < all.size(); i++) if (!all[i]) { parts.push_back(all.substr(s, i - s)); s = i + 1; }
+            for (size_t i = 1; i < parts.size(); i++) argv.push_back(parts[i]);
+        }
+        return plat_spawn(argv, {}, plat_utf8(g_dir), "") > 0;
+    }
+#else
     std::wstring exe = self_exe();
     const wchar_t *args = PathGetArgsW(GetCommandLineW());
     std::wstring dir = exe.substr(0, exe.find_last_of(L'\\'));
     HINSTANCE r = ShellExecuteW(NULL, L"open", exe.c_str(), args && *args ? args : NULL, dir.c_str(), SW_SHOWNORMAL);
     return (INT_PTR)r > 32;
+#endif
 }
 
 // The .old.exe of the previous version may still be running for a moment: retry in the background.

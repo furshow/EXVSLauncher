@@ -77,6 +77,14 @@ static std::wstring steam_reg(HKEY root, const wchar_t *key, const wchar_t *name
 static std::wstring g_steam_root_override;   // --steam-test: a fake Steam folder
 static std::wstring steam_root() {
     if (!g_steam_root_override.empty()) return g_steam_root_override;
+#ifndef _WIN32   // Linux: the Steam folder in the home folder (native or Flatpak Steam)
+    const char *home = getenv("HOME");
+    for (const char *p : { "/.local/share/Steam", "/.steam/steam", "/.steam/root", "/.var/app/com.valvesoftware.Steam/.local/share/Steam" }) {
+        char rp[MAX_PATH]; std::string r = std::string(home ? home : "") + p;
+        if (realpath(r.c_str(), rp) && exists(widen(std::string(rp) + "/userdata"))) return widen(rp);
+    }
+    return L"";
+#endif
     std::wstring s = steam_reg(HKEY_CURRENT_USER, L"Software\\Valve\\Steam", L"SteamPath");
     if (s.empty()) s = steam_reg(HKEY_LOCAL_MACHINE, L"SOFTWARE\\WOW6432Node\\Valve\\Steam", L"InstallPath");
     if (s.empty()) s = steam_reg(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Valve\\Steam", L"InstallPath");
@@ -102,7 +110,7 @@ static bool steam_running() {
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snap == INVALID_HANDLE_VALUE) return false;
     PROCESSENTRY32W pe = { sizeof(pe) };
-    for (BOOL ok = Process32FirstW(snap, &pe); ok && !found; ok = Process32NextW(snap, &pe)) found = _wcsicmp(pe.szExeFile, L"steam.exe") == 0;
+    for (BOOL ok = Process32FirstW(snap, &pe); ok && !found; ok = Process32NextW(snap, &pe)) found = _wcsicmp(pe.szExeFile, L"steam.exe") == 0 || (!PLATFORM_WINDOWS && wcscmp(pe.szExeFile, L"steam") == 0);
     CloseHandle(snap);
     return found;
 }
@@ -224,7 +232,11 @@ static json steam_add() {
     bool was_running = g_steam_root_override.empty() && steam_running();
     if (was_running) {
         log_line("steam: closing Steam to add the shortcut");
+#ifdef _WIN32
         start_process(root + L"\\steam.exe", L"-shutdown", root);
+#else
+        plat_spawn({ "steam", "-shutdown" }, {}, "", "");
+#endif
         if (!steam_wait_closed(30000)) return { {"ok", false}, {"error", "Steam didn't close. Close Steam yourself and press Add to Steam again"} };
     }
     std::string exe = narrow(steam_self_exe()), start = narrow(g_dir.substr(0, g_dir.size() - 1));
@@ -234,7 +246,11 @@ static json steam_add() {
         if (r == "added") added++; else if (r == "updated") updated++; else err = e;
         log_line("steam: %s %s", narrow(c).c_str(), r.empty() ? e.c_str() : r.c_str());
     }
+#ifdef _WIN32
     if (was_running) start_process(root + L"\\steam.exe", L"", root);
+#else
+    if (was_running) plat_spawn({ "steam" }, {}, "", "");
+#endif
     if (!added && !updated) return { {"ok", false}, {"error", err.empty() ? "Could not add EXVS Launcher to Steam" : err} };
     json s = steam_get_state();
     return { {"ok", true}, {"added", added}, {"updated", updated}, {"appid", appid}, {"restarted", was_running}, {"state", s} };

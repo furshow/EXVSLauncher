@@ -63,12 +63,16 @@ static json split_get_state(const json &cfg) {
                             {"monitor", me.geti(S, (k + "Monitor").c_str(), me.geti(S, "Monitor", 0))} });   // old single setting = default
     }
     json monitors = json::array();
+#ifndef _WIN32
+    monitors = g_linux_monitors;
+#else
     EnumDisplayMonitors(NULL, NULL, [](HMONITOR m, HDC, LPRECT, LPARAM lp) -> BOOL {
         MONITORINFOEXW mi; mi.cbSize = sizeof(mi); GetMonitorInfoW(m, &mi);
         ((json *)lp)->push_back({ {"w", mi.rcMonitor.right - mi.rcMonitor.left}, {"h", mi.rcMonitor.bottom - mi.rcMonitor.top},
                                   {"primary", (mi.dwFlags & MONITORINFOF_PRIMARY) != 0} });
         return TRUE;
     }, (LPARAM)&monitors);
+#endif
     return { {"players", std::max(2, std::min(4, me.geti(S, "Players", 2)))}, {"iface", me.get(S, "Interface")},
              {"resolution", me.geti(S, "Resolution", 3)}, {"monitor", me.geti(S, "Monitor", 0)}, {"startLM", me.getb(S, "StartLM", true)}, {"freePlay", me.getb(S, "FreePlay", true)},
              {"p", players}, {"monitors", monitors},
@@ -97,6 +101,7 @@ static void split_save_state(const json &sp) {
     }
 }
 
+#ifdef _WIN32
 // ---- DirectInput-mode controllers, one entry per physical device ------------------------------------------
 // The loader (bngrw.dll) picks the HID devices of a [controller] section when ANY of these matches: Path = the
 // Raw Input device name (GetRawInputDeviceInfoA RIDI_DEVICENAME, compared exactly), Name = the HID product
@@ -501,6 +506,8 @@ static HANDLE split_helper_start(const json &request, std::string &reply, std::s
     return pipe;
 }
 
+#endif   // _WIN32 (DirectInput pads, network helper)
+
 // ---- svd1 files (29\testmode_pcb.json): "svd1", save count, 64-bit body length, SHA-1 of (first 16 bytes + body), body
 static bool sha1_of(const std::vector<unsigned char> &a, const std::vector<unsigned char> &b, unsigned char out[20]) {
     BCRYPT_ALG_HANDLE alg = NULL; BCRYPT_HASH_HANDLE h = NULL; bool ok = false;
@@ -557,6 +564,7 @@ static bool write_player_testmode(const std::wstring &src, const std::wstring &d
     return true;
 }
 
+#ifdef _WIN32
 // ---- windows: a grid of 16:9 tiles on one monitor ------------------------------------------------------------
 static RECT monitor_rect(int index) {
     struct Ctx { int want, at; RECT r; bool found; } ctx = { index, 0, {}, false };
@@ -885,3 +893,10 @@ static json split_status() {
     for (DWORD pid : g_split_pids) { HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, pid); if (h) { if (WaitForSingleObject(h, 0) == WAIT_TIMEOUT) alive++; CloseHandle(h); } }
     return { {"running", (bool)g_split_running}, {"starting", (bool)g_split_starting}, {"players", alive}, {"ips", g_split_ips} };
 }
+#else   // Linux: no splitscreen yet (it needs Windows' network and window handling)
+static json split_pads() { return json::array(); }
+static json do_split(json) { return { {"ok", false}, {"error", "Splitscreen isn't available on Linux yet"} }; }
+static void split_stop() {}
+static json split_cleanup() { return { {"ok", true} }; }
+static json split_status() { return { {"running", false}, {"starting", false}, {"players", 0}, {"ips", json::array()} }; }
+#endif
