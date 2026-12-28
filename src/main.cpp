@@ -404,6 +404,10 @@ static json volume_set(int pct, bool mute) {
     log_line("game volume %d%s", pct, mute ? " (muted)" : "");
     return { {"ok", true}, {"volume", pct}, {"mute", mute} };
 }
+static json overlay_cfg_state() {
+    Ini ov(L"EXVSOverlay.ini");
+    return { {"upscaler", ov.geti("Overlay", "upscaler", 0) != 0}, {"exists", exists(ov.path)} };
+}
 static json steam_get_state();                   // steam.h
 static json cmg_get_state();                     // classmatch.h
 static bool cmg_online();
@@ -451,6 +455,7 @@ static json get_state() {
     s["training"] = training_get_state();
     s["replay"] = replay_get_state();
     s["volume"] = volume_get_state();
+    s["overlayCfg"] = overlay_cfg_state();
     s["steam"] = steam_get_state();
     s["cmg"] = cmg_get_state();
 
@@ -1439,6 +1444,23 @@ static json remove_overlay() {
     log_line("overlay removed");
     return { {"ok", true} };
 }
+static json overlay_fsr_set(bool on) {
+    Ini ov(L"EXVSOverlay.ini");
+    ov.set("Overlay", "upscaler", on ? "1" : "0");
+    if (ov.geti("Overlay", "upscaler", -1) != (on ? 1 : 0))
+        return { {"ok", false}, {"error", "Could not write EXVSOverlay.ini"} };
+    log_line("overlay FSR %s", on ? "on" : "off");
+    return { {"ok", true}, {"state", overlay_cfg_state()} };
+}
+static json reset_overlay_settings() {
+    if (game_running()) return { {"ok", false}, {"error", "Close the game before resetting overlay settings"} };
+    std::wstring p = path_of(L"EXVSOverlay.ini");
+    bool had = exists(p);
+    if (had && !DeleteFileW(p.c_str()))
+        return { {"ok", false}, {"error", "Could not delete EXVSOverlay.ini"} };
+    if (had) log_line("overlay settings reset (EXVSOverlay.ini deleted)");
+    return { {"ok", true}, {"alreadyDefault", !had}, {"state", overlay_cfg_state()}, {"volume", volume_get_state()} };
+}
 static json pick_exe() {   // {path} relative to the game folder when inside it
     wchar_t file[MAX_PATH] = L"";
     OPENFILENAMEW of = { sizeof(of) };
@@ -2011,6 +2033,17 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         async("serversProbe", [](json a) { return servers_probe(a.is_array() && !a.empty() ? a[0] : json::array()); });
         async("cmgPort", [](json a) { return cmg_set_port(a.is_array() && !a.empty() && a[0].is_number_integer() ? a[0].get<int>() : -1); });
         async("installOverlay", [](json) { return install_overlay(); });
+        async("overlayCfgState", [](json) { return overlay_cfg_state(); });
+        async("overlayFsrSet", [&](json a) {
+            json r = overlay_fsr_set(a.is_array() && !a.empty() && a[0].is_boolean() && a[0].get<bool>());
+            if (r.value("ok", false)) last_state["overlayCfg"] = r["state"];
+            return r;
+        });
+        async("resetOverlaySettings", [&](json) {
+            json r = reset_overlay_settings();
+            if (r.value("ok", false)) { last_state["overlayCfg"] = r["state"]; last_state["volume"] = r["volume"]; }
+            return r;
+        });
         async("installLite", [](json) { return lite_install(); });
         async("steamAdd", [&](json) {
             set_busy("Adding to Steam…");
