@@ -253,16 +253,23 @@ static void n2n_log(const std::string &s) {
 // ---------------------------------------------------------------------------------------------
 // State <-> ini
 // ---------------------------------------------------------------------------------------------
-static std::vector<std::string> list_interfaces() {
+static std::vector<std::string> list_interfaces(bool *ok = nullptr) {
     std::vector<std::string> out;
     ULONG sz = 32768; std::vector<char> buf(sz);
-    if (GetAdaptersAddresses(AF_INET, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER, NULL,
-                             (IP_ADAPTER_ADDRESSES *)buf.data(), &sz) == ERROR_BUFFER_OVERFLOW) {
-        buf.resize(sz);
-        if (GetAdaptersAddresses(AF_INET, 0, NULL, (IP_ADAPTER_ADDRESSES *)buf.data(), &sz) != NO_ERROR) return out;
+    ULONG flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
+    ULONG rc = ERROR_BUFFER_OVERFLOW;
+    for (int i = 0; i < 3 && rc == ERROR_BUFFER_OVERFLOW; i++) {
+        if (buf.size() < sz) buf.resize(sz);
+        rc = GetAdaptersAddresses(AF_INET, flags, NULL, (IP_ADAPTER_ADDRESSES *)buf.data(), &sz);
     }
-    for (auto *a = (IP_ADAPTER_ADDRESSES *)buf.data(); a; a = a->Next)
-        if (a->IfType != IF_TYPE_SOFTWARE_LOOPBACK) out.push_back(narrow(a->FriendlyName));
+    if (rc == ERROR_NO_DATA) { if (ok) *ok = true; return out; }
+    if (rc != NO_ERROR) { if (ok) *ok = false; return out; }
+    if (ok) *ok = true;
+    for (auto *a = (IP_ADAPTER_ADDRESSES *)buf.data(); a; a = a->Next) {
+        if (a->IfType == IF_TYPE_SOFTWARE_LOOPBACK || !a->FriendlyName) continue;
+        std::string name = narrow(a->FriendlyName);
+        if (!name.empty()) out.push_back(std::move(name));
+    }
     return out;
 }
 
@@ -1949,6 +1956,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
                 out.push_back({ {"name", d.name}, {"xinput", low.find("xbox") != std::string::npos || low.find("xinput") != std::string::npos} });
             }
             return out;
+        });
+        async("listInterfaces", [](json) {
+            bool ok = false;
+            auto list = list_interfaces(&ok);
+            return ok ? json(list) : json({ {"ok", false} });
         });
         async("captureButton", [](json a) {
             std::string name = a.is_array() && !a.empty() && a[0].is_string() ? a[0].get<std::string>() : "";
