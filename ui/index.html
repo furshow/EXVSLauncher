@@ -813,6 +813,7 @@ const mock = {
       pending: { ips: "", iface: "", converted: false } },
     replay: { enabled: false, overlayMin: "1.2.4" },
     volume: { volume: -1, mute: false, overlayMin: "1.2.8" },
+    overlayCfg: { upscaler: false, exists: false },
     cmg: { error: "", on: false, netId: 0, iface: "Ethernet", lm: "ok" },
     steam: { installed: true, added: false, running: true, fromSteam: false, accounts: 1 },
     training: { licenseAccepted: false, installed: false, enabled: false, randomStage: false, consumeCost: true, teamCost: [0, 8000], overlayMin: "1.2.3",
@@ -869,6 +870,9 @@ async function call(name, ...args) {
     case "trainingNpcs": return fetch("../../ui/training_npcs.json").then(r => r.json()).catch(() => []);
     case "trainingLicense": return { text: "Server-Infinite 2v2 训练扩展\naerial 非商业使用许可 v1.0\n(mock)" };
     case "listControllers": return [{ name: "Controller (Xbox One For Windows)", xinput: true }, { name: "Wireless Controller", xinput: false }];
+    case "overlayCfgState": return Object.assign({}, mock.state.overlayCfg);
+    case "overlayFsrSet": mock.state.overlayCfg = { upscaler: !!args[0], exists: true }; return { ok: true, state: Object.assign({}, mock.state.overlayCfg) };
+    case "resetOverlaySettings": { const had = !!(mock.state.overlayCfg && mock.state.overlayCfg.exists); mock.state.overlayCfg = { upscaler: false, exists: false }; mock.state.volume = { volume: -1, mute: false, overlayMin: "1.2.8" }; return { ok: true, alreadyDefault: !had, state: Object.assign({}, mock.state.overlayCfg), volume: Object.assign({}, mock.state.volume) }; }
     default: return { ok: true };
   }
 }
@@ -942,6 +946,7 @@ function showPage(name) {
   $$(".page").forEach(p => p.classList.toggle("active", p.id === "page-" + name));
   if (name === "split") spWatchPads(); else spStopPads();
   if (name === "online" || name === "split") cmgRefresh();
+  if (name === "settings" && cat === "graphics") refreshOverlayCfg();
   lvAuto(name === "live");
 }
 for (const b of $$(".nav button[data-page]")) b.onclick = () => showPage(b.dataset.page);
@@ -994,6 +999,21 @@ function displayOptions(side, who) {
         return h; } }),
   ];
 }
+let overlayCfgBusy = false;
+async function refreshOverlayCfg() {
+  if (!S || overlayCfgBusy) return;
+  overlayCfgBusy = true;
+  try {
+    const r = await call("overlayCfgState");
+    if (!r || !S) return;
+    if (JSON.stringify(r) !== JSON.stringify(S.overlayCfg)) {
+      S.overlayCfg = r;
+      if (curPage() === "settings" && cat === "graphics") renderOpts();
+    }
+  } finally { overlayCfgBusy = false; }
+}
+window.addEventListener("focus", () => { if (curPage() === "settings" && cat === "graphics") refreshOverlayCfg(); });
+
 const CATS = {
   graphics: { title: "Graphics", items: () => [
     ...displayOptions("client", "Game"),
@@ -1005,6 +1025,21 @@ const CATS = {
       extra: () => S.files.overlayStatus === "outdated" ? `<p class="warn">${t("The installed overlay is older than the one in this launcher.")}</p><button class="btn primary" onclick="installOverlayNow()">${t("Update overlay")}</button>` : "",
       get: () => !!S.files.overlay, set: async v => { const r = await call(v ? "installOverlay" : "removeOverlay"); if (r && r.ok === false) { toast(r.error, true); return false; }
         S.files.overlay = v; S.files.overlayStatus = v ? "current" : "missing"; renderOverlayBanner(); toast(v ? "Overlay installed" : "Overlay removed"); }, noSave: true }),
+    toggle({ label: "AMD FSR 1 upscaling", visible: () => !!S.files.overlay || !!(S.overlayCfg && S.overlayCfg.upscaler),
+      desc: "Upscaling and sharpening inside the EXVS Overlay (EXVSOverlay.ini). Turn it off here if enabling FSR in-game stops the game from starting.",
+      get: () => !!(S.overlayCfg && S.overlayCfg.upscaler),
+      set: async v => { const r = await call("overlayFsrSet", v); if (!r || r.ok === false) { toast((r && r.error) || "Could not write EXVSOverlay.ini", true); return false; }
+        S.overlayCfg = r.state; toast(v ? "AMD FSR 1: on" : "AMD FSR 1: off"); }, noSave: true }),
+    { type: "actions", label: "Overlay settings", visible: () => !!S.files.overlay || !!(S.overlayCfg && S.overlayCfg.exists),
+      desc: "Deletes EXVSOverlay.ini so the in-game overlay starts with default settings (FSR off, default hotkeys and layout). Close the game first.",
+      actions: [["Reset to defaults", async () => {
+        if (!confirm(t("Reset all EXVS Overlay settings (deletes EXVSOverlay.ini)?"))) return;
+        const r = await call("resetOverlaySettings");
+        if (!r || r.ok === false) { toast((r && r.error) || "Could not delete EXVSOverlay.ini", true); return; }
+        S.overlayCfg = r.state; if (r.volume) S.volume = r.volume;
+        renderOpts();
+        toast(r.alreadyDefault ? "Overlay settings are already at defaults" : "Overlay settings reset");
+      }]] },
   ]},
   gameplay: { title: "Gameplay", items: () => [
     { section: "Startup" },
@@ -1132,7 +1167,7 @@ function renderCats() {
   for (const b of $$("#cats .bump")) b.onclick = () => stepCat(+b.dataset.d);
 }
 function stepCat(d) { openCat(CAT_KEYS[(CAT_KEYS.indexOf(cat) + d + CAT_KEYS.length) % CAT_KEYS.length]); }
-function openCat(k) { cat = k; focusIdx = 0; renderCats(); renderOpts(); }
+function openCat(k) { cat = k; focusIdx = 0; renderCats(); renderOpts(); if (k === "graphics") refreshOverlayCfg(); }
 const val = (x) => typeof x === "function" ? x() : x;
 
 function renderOpts() {
