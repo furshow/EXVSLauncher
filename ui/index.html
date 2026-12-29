@@ -43,11 +43,10 @@ h2 { font: 600 13px var(--head); text-transform: uppercase; letter-spacing: 1.6p
 
 /* ---------- generic controls ---------- */
 .otab[hidden] { display: none !important; }
-.online-bar { display: flex; align-items: flex-end; gap: 12px; margin: 0 0 18px; border-bottom: 1px solid var(--line); }
-.online-bar .cats { flex: 1; margin: 0; border-bottom: 0; }
-.online-bar .btn { margin-bottom: 6px; padding: 6px 12px; font-size: 13px; }
-.sp-iface-row { display: flex; gap: 8px; align-items: center; }
-.sp-iface-row select { flex: 1; }
+.iface-row { display: flex; gap: 8px; align-items: center; }
+.iface-row select { flex: 1; width: auto; min-width: 0; }
+.iface-row .btn { flex: 0 0 auto; }
+.ctl .iface-sel { min-width: 140px; max-width: 210px; }
 .vpn-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .vpn-steps .st { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--line);
   background: linear-gradient(135deg, rgba(47,140,255,0.10), rgba(16,20,32,0.6) 60%); }
@@ -492,7 +491,7 @@ body.pad .pad-hint { display: block; }
             <button data-n="2">2<small>Players</small></button><button data-n="3">3<small>Players</small></button><button data-n="4">4<small>Players</small></button>
           </div>
           <div class="sp-opts">
-            <div class="wide"><label class="fl">Network adapter</label><div class="sp-iface-row"><select id="sp-iface"></select><button class="btn iface-refresh">Refresh</button></div></div>
+            <div class="wide"><label class="fl">Network adapter</label><div class="iface-row"><select id="sp-iface"></select><button class="btn iface-refresh" title="Refresh adapters">Refresh</button></div></div>
             <div class="wide"><label class="fl">Resolution (each copy)</label><select id="sp-res"></select></div>
             <div class="wide ip-row" style="margin-top:2px"><div><div class="fl" style="margin:0">Start the Live Monitor</div><div class="ds">Needed to play against each other. Turn it off if your group's Live Monitor runs on another PC. It closes when the splitscreen ends.</div></div><label class="switch"><input type="checkbox" id="sp-lm"><span></span></label></div>
             <div class="wide ip-row" style="margin-top:0"><div><div class="fl" style="margin:0">Free play</div><div class="ds">No coins needed on any copy. The debug menu options turned on in your client also apply to every player.</div></div><label class="switch"><input type="checkbox" id="sp-free"><span></span></label></div>
@@ -555,10 +554,7 @@ body.pad .pad-hint { display: block; }
     <section class="page" id="page-online">
       <h1>Online</h1>
       <p class="sub">Play with friends over a VPN, a LAN or the N2N virtual LAN, and run the local card server for offline play.</p>
-      <div class="online-bar">
-        <div class="cats" id="online-tabs"><button data-ot="lan" class="on">VPN / LAN</button><button data-ot="n2n">N2N</button><button data-ot="cmg">Online</button></div>
-        <button class="btn iface-refresh" id="net-refresh">Refresh adapters</button>
-      </div>
+      <div class="cats" id="online-tabs" style="margin:0 0 18px"><button data-ot="lan" class="on">VPN / LAN</button><button data-ot="n2n">N2N</button><button data-ot="cmg">Online</button></div>
       <div class="otab" data-ot="lan">
         <div class="vpn-steps">
           <div class="st"><b>1</b><div><strong>Connect your VPN</strong><span>Radmin VPN, ZeroTier, Hamachi, Tailscale… or just your LAN.</span></div></div>
@@ -570,7 +566,7 @@ body.pad .pad-hint { display: block; }
             <div class="net-head"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6L2 15.5A2.5 2.5 0 0 0 4.5 18c.9 0 1.7-.5 2.1-1.2L8 15h8l1.4 1.8c.4.7 1.2 1.2 2.1 1.2a2.5 2.5 0 0 0 2.5-2.5l-.7-6.9A4 4 0 0 0 17.3 5z"/></svg></div>
               <div><div class="tt">Game</div><div class="ds">The client you play on.</div></div></div>
             <label class="fl">Network adapter</label>
-            <select data-k="cfg.client.iface" class="net-sel"></select>
+            <div class="iface-row"><select data-k="cfg.client.iface" class="net-sel"></select><button class="btn iface-refresh" title="Refresh adapters">Refresh</button></div>
             <div class="ip-row"><div><div class="fl" style="margin:0">Fixed IP</div><div class="ds">Leave off unless your group told you to.</div></div><label class="switch"><input type="checkbox" data-k="cfg.client.ipRun" data-iprun="client"><span></span></label></div>
             <div class="ip-box" data-ipbox="client"><input type="text" data-k="cfg.client.ip" data-ip="client" placeholder="192.168.x.x"></div>
           </div>
@@ -578,7 +574,7 @@ body.pad .pad-hint { display: block; }
             <div class="net-head"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M10 8.5v5l4-2.5z"/></svg></div>
               <div><div class="tt">Live Monitor</div><div class="ds">The spectator screen of the arcade.</div></div></div>
             <label class="fl">Network adapter</label>
-            <select data-k="cfg.lm.iface" class="net-sel"></select>
+            <div class="iface-row"><select data-k="cfg.lm.iface" class="net-sel"></select><button class="btn iface-refresh" title="Refresh adapters">Refresh</button></div>
             <div class="ip-row"><div><div class="fl" style="margin:0">Fixed IP</div><div class="ds">Leave off unless your group told you to.</div></div><label class="switch"><input type="checkbox" data-k="cfg.lm.ipRun" data-iprun="lm"><span></span></label></div>
             <div class="ip-box" data-ipbox="lm"><input type="text" data-k="cfg.lm.ip" data-ip="lm" placeholder="192.168.x.x"></div>
           </div>
@@ -591,7 +587,7 @@ body.pad .pad-hint { display: block; }
           <div class="row"><label>Community (room)</label><div class="ctl"><input type="text" data-k="n2n.community"></div></div>
           <div class="row"><label>Player name</label><div class="ctl"><input type="text" data-k="n2n.playerName"></div></div>
           <div class="row"><label>Fixed virtual IP<span class="hint">Off = assigned automatically</span></label><div class="ctl"><input type="text" style="min-width:0;width:130px" data-k="n2n.virtualIp" placeholder="10.0.0.x"><label class="switch"><input type="checkbox" id="n2n-static"><span></span></label></div></div>
-          <div class="row"><label>TAP adapter</label><div class="ctl"><select data-k="n2n.iface" class="iface-sel"></select></div></div>
+          <div class="row"><label>TAP adapter</label><div class="ctl"><select data-k="n2n.iface" class="iface-sel"></select><button class="btn iface-refresh" title="Refresh adapters">Refresh</button></div></div>
           <div class="row"><label>Always relay through supernode</label><div class="ctl"><label class="switch"><input type="checkbox" data-k="n2n.relay"><span></span></label></div></div>
           <div class="row"><label>No port forwarding</label><div class="ctl"><label class="switch"><input type="checkbox" data-k="n2n.noPortForwarding"><span></span></label></div></div>
           <div class="row"><label>Accept multicast</label><div class="ctl"><label class="switch"><input type="checkbox" data-k="n2n.multicast"><span></span></label></div></div>
@@ -627,7 +623,7 @@ body.pad .pad-hint { display: block; }
           </div>
           <div class="net-card">
             <label class="fl">Internet adapter</label>
-            <select id="cmg-iface"></select>
+            <div class="iface-row"><select id="cmg-iface"></select><button class="btn iface-refresh" title="Refresh adapters">Refresh</button></div>
             <div class="ds" style="margin-top:10px">Your Wi-Fi or Ethernet, not the VPN.</div>
           </div>
           <div class="net-card">
