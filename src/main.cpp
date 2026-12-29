@@ -1594,14 +1594,13 @@ static void splash_paint(HWND h, HDC dc) {
     HDC m = CreateCompatibleDC(dc);
     HBITMAP bmp = CreateCompatibleBitmap(dc, W, H);
     HGDIOBJ ob = SelectObject(m, bmp);
-    // background: navy, a bit lighter at the top (launcher colours)
-    for (int y = 0; y < H; y += 2) {
-        float t = (float)y / H;
-        HBRUSH b = CreateSolidBrush(RGB((int)(16 - 9 * t), (int)(30 - 20 * t), (int)(62 - 45 * t)));
-        RECT r = { 0, y, W, y + 2 }; FillRect(m, &r, b); DeleteObject(b);
+    // background: matte test-team navy (#151d2e)
+    {
+        HBRUSH b = CreateSolidBrush(RGB(21, 29, 46));
+        RECT r = { 0, 0, W, H }; FillRect(m, &r, b); DeleteObject(b);
     }
-    {   // thin blue rim
-        HPEN p = CreatePen(PS_SOLID, 1, RGB(38, 74, 140));
+    {   // thin alabaster hairline rim
+        HPEN p = CreatePen(PS_SOLID, 1, RGB(58, 68, 86));
         HGDIOBJ op = SelectObject(m, p), obr = SelectObject(m, GetStockObject(NULL_BRUSH));
         Rectangle(m, 0, 0, W, H);
         SelectObject(m, op); SelectObject(m, obr); DeleteObject(p);
@@ -1619,19 +1618,19 @@ static void splash_paint(HWND h, HDC dc) {
         TextOutW(m, (W - (sz.cx - extra)) / 2, top, str, n);   // centred without the spacing after the last letter
         SelectObject(m, of); DeleteObject(f);
     };
-    text(L"EXVS LAUNCHER", 22, FW_BOLD, RGB(236, 242, 255), S(140), 3);
-    text(g_splash_text.c_str(), 13, FW_NORMAL, RGB(140, 160, 200), S(176), 0);
-    {   // indeterminate progress bar: a blue segment sliding across a dark track
-        int bw = S(220), bh = S(4), bx = (W - bw) / 2, by = S(212);
-        HBRUSH track = CreateSolidBrush(RGB(22, 34, 62));
+    text(L"EXVS LAUNCHER", 22, FW_NORMAL, RGB(235, 232, 225), S(140), 3);
+    text(g_splash_text.c_str(), 13, FW_NORMAL, RGB(152, 161, 178), S(176), 0);
+    {   // indeterminate progress bar: a signal-orange segment sliding across a dark hairline track
+        int bw = S(220), bh = S(2), bx = (W - bw) / 2, by = S(214);
+        HBRUSH track = CreateSolidBrush(RGB(38, 48, 68));
         RECT tr = { bx, by, bx + bw, by + bh }; FillRect(m, &tr, track); DeleteObject(track);
         int seg = bw / 3, period = 90;   // ticks of 16 ms
         float p = (float)(g_splash_tick % period) / period;
         int x0 = bx - seg + (int)((bw + seg) * p), x1 = x0 + seg;
         x0 = std::max(x0, bx); x1 = std::min(x1, bx + bw);
         if (x1 > x0) {
-            HBRUSH glow = CreateSolidBrush(RGB(47, 140, 255));
-            RECT gr = { x0, by, x1, by + bh }; FillRect(m, &gr, glow); DeleteObject(glow);
+            HBRUSH bar = CreateSolidBrush(RGB(224, 122, 63));
+            RECT gr = { x0, by, x1, by + bh }; FillRect(m, &gr, bar); DeleteObject(bar);
         }
     }
     BitBlt(dc, 0, 0, W, H, m, 0, 0, SRCCOPY);
@@ -1877,7 +1876,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
             SetTimer(NULL, 0, 30000, [](HWND, UINT, UINT_PTR, DWORD) { ExitProcess(3); });   // safety net
         }
         BOOL dark = TRUE; DwmSetWindowAttribute(g_hwnd, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &dark, sizeof(dark));
-        COLORREF cap = RGB(8, 10, 17); DwmSetWindowAttribute(g_hwnd, 35 /*DWMWA_CAPTION_COLOR*/, &cap, sizeof(cap));
+        COLORREF cap = RGB(21, 29, 46); DwmSetWindowAttribute(g_hwnd, 35 /*DWMWA_CAPTION_COLOR*/, &cap, sizeof(cap));
         HICON icon = LoadIconW(GetModuleHandleW(NULL), L"APPICON");
         if (icon) { SendMessageW(g_hwnd, WM_SETICON, ICON_BIG, (LPARAM)icon); SendMessageW(g_hwnd, WM_SETICON, ICON_SMALL, (LPARAM)icon); }
         RECT wa; SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
