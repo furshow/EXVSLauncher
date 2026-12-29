@@ -43,6 +43,10 @@ h2 { font: 600 13px var(--head); text-transform: uppercase; letter-spacing: 1.6p
 
 /* ---------- generic controls ---------- */
 .otab[hidden] { display: none !important; }
+.iface-row { display: flex; gap: 8px; align-items: center; }
+.iface-row select { flex: 1; width: auto; min-width: 0; }
+.iface-row .btn { flex: 0 0 auto; }
+.ctl .iface-sel { min-width: 140px; max-width: 210px; }
 .vpn-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .vpn-steps .st { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--line);
   background: linear-gradient(135deg, rgba(47,140,255,0.10), rgba(16,20,32,0.6) 60%); }
@@ -487,7 +491,7 @@ body.pad .pad-hint { display: block; }
             <button data-n="2">2<small>Players</small></button><button data-n="3">3<small>Players</small></button><button data-n="4">4<small>Players</small></button>
           </div>
           <div class="sp-opts">
-            <div class="wide"><label class="fl">Network adapter</label><select id="sp-iface"></select></div>
+            <div class="wide"><label class="fl">Network adapter</label><div class="iface-row"><select id="sp-iface"></select><button class="btn iface-refresh" title="Refresh adapters">Refresh</button></div></div>
             <div class="wide"><label class="fl">Resolution (each copy)</label><select id="sp-res"></select></div>
             <div class="wide ip-row" style="margin-top:2px"><div><div class="fl" style="margin:0">Start the Live Monitor</div><div class="ds">Needed to play against each other. Turn it off if your group's Live Monitor runs on another PC. It closes when the splitscreen ends.</div></div><label class="switch"><input type="checkbox" id="sp-lm"><span></span></label></div>
             <div class="wide ip-row" style="margin-top:0"><div><div class="fl" style="margin:0">Free play</div><div class="ds">No coins needed on any copy. The debug menu options turned on in your client also apply to every player.</div></div><label class="switch"><input type="checkbox" id="sp-free"><span></span></label></div>
@@ -562,7 +566,7 @@ body.pad .pad-hint { display: block; }
             <div class="net-head"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6L2 15.5A2.5 2.5 0 0 0 4.5 18c.9 0 1.7-.5 2.1-1.2L8 15h8l1.4 1.8c.4.7 1.2 1.2 2.1 1.2a2.5 2.5 0 0 0 2.5-2.5l-.7-6.9A4 4 0 0 0 17.3 5z"/></svg></div>
               <div><div class="tt">Game</div><div class="ds">The client you play on.</div></div></div>
             <label class="fl">Network adapter</label>
-            <select data-k="cfg.client.iface" class="net-sel"></select>
+            <div class="iface-row"><select data-k="cfg.client.iface" class="net-sel"></select><button class="btn iface-refresh" title="Refresh adapters">Refresh</button></div>
             <div class="ip-row"><div><div class="fl" style="margin:0">Fixed IP</div><div class="ds">Leave off unless your group told you to.</div></div><label class="switch"><input type="checkbox" data-k="cfg.client.ipRun" data-iprun="client"><span></span></label></div>
             <div class="ip-box" data-ipbox="client"><input type="text" data-k="cfg.client.ip" data-ip="client" placeholder="192.168.x.x"></div>
           </div>
@@ -570,7 +574,7 @@ body.pad .pad-hint { display: block; }
             <div class="net-head"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M10 8.5v5l4-2.5z"/></svg></div>
               <div><div class="tt">Live Monitor</div><div class="ds">The spectator screen of the arcade.</div></div></div>
             <label class="fl">Network adapter</label>
-            <select data-k="cfg.lm.iface" class="net-sel"></select>
+            <div class="iface-row"><select data-k="cfg.lm.iface" class="net-sel"></select><button class="btn iface-refresh" title="Refresh adapters">Refresh</button></div>
             <div class="ip-row"><div><div class="fl" style="margin:0">Fixed IP</div><div class="ds">Leave off unless your group told you to.</div></div><label class="switch"><input type="checkbox" data-k="cfg.lm.ipRun" data-iprun="lm"><span></span></label></div>
             <div class="ip-box" data-ipbox="lm"><input type="text" data-k="cfg.lm.ip" data-ip="lm" placeholder="192.168.x.x"></div>
           </div>
@@ -583,7 +587,7 @@ body.pad .pad-hint { display: block; }
           <div class="row"><label>Community (room)</label><div class="ctl"><input type="text" data-k="n2n.community"></div></div>
           <div class="row"><label>Player name</label><div class="ctl"><input type="text" data-k="n2n.playerName"></div></div>
           <div class="row"><label>Fixed virtual IP<span class="hint">Off = assigned automatically</span></label><div class="ctl"><input type="text" style="min-width:0;width:130px" data-k="n2n.virtualIp" placeholder="10.0.0.x"><label class="switch"><input type="checkbox" id="n2n-static"><span></span></label></div></div>
-          <div class="row"><label>TAP adapter</label><div class="ctl"><select data-k="n2n.iface" class="iface-sel"></select></div></div>
+          <div class="row"><label>TAP adapter</label><div class="ctl"><select data-k="n2n.iface" class="iface-sel"></select><button class="btn iface-refresh" title="Refresh adapters">Refresh</button></div></div>
           <div class="row"><label>Always relay through supernode</label><div class="ctl"><label class="switch"><input type="checkbox" data-k="n2n.relay"><span></span></label></div></div>
           <div class="row"><label>No port forwarding</label><div class="ctl"><label class="switch"><input type="checkbox" data-k="n2n.noPortForwarding"><span></span></label></div></div>
           <div class="row"><label>Accept multicast</label><div class="ctl"><label class="switch"><input type="checkbox" data-k="n2n.multicast"><span></span></label></div></div>
@@ -619,7 +623,7 @@ body.pad .pad-hint { display: block; }
           </div>
           <div class="net-card">
             <label class="fl">Internet adapter</label>
-            <select id="cmg-iface"></select>
+            <div class="iface-row"><select id="cmg-iface"></select><button class="btn iface-refresh" title="Refresh adapters">Refresh</button></div>
             <div class="ds" style="margin-top:10px">Your Wi-Fi or Ethernet, not the VPN.</div>
           </div>
           <div class="net-card">
@@ -764,7 +768,7 @@ function t(s, vars) {
   return r;
 }
 window.__i18nMissing = lang => [...I18N_SEEN].filter(k => !(window.I18N && I18N[lang] && I18N[lang][k]) && /[A-Za-z]{2}/.test(k));
-const NO_I18N = "script, style, #lv-pill, #lv-warn, #lv-list, #cmg-pill,#cmg-toggle, #cmg-warn, #cmg-serial, #cmg-iface, #cmg-port, #sp-players, #sp-preview, #sp-mon, #sp-iface, #sp-monitor, #sp-res, #sp-busy, #sp-left-text, #sp-pill, #sp-start, #sp-ov-btn, #opts, #info, #cats, #ctrl-body, #n2n-log, .iface-sel, #q-display, #q-res, #q-card, #q-server, #cr-ver, .cr-name, #ov-text, #up-text, #upd-title, #upd-ver, #upd-notes, #toast, #tr-field, #tr-grid, #tr-costs, #tr-status, #tr-pill, #tr-pick-title, #tr-lic-text, #tr-ov-text, #tr-ov-btn, svg";
+const NO_I18N = "script, style, #lv-pill, #lv-warn, #lv-list, #cmg-pill,#cmg-toggle, #cmg-warn, #cmg-serial, #cmg-iface, #cmg-port, #sp-players, #sp-preview, #sp-mon, #sp-iface, #sp-monitor, #sp-res, #sp-busy, #sp-left-text, #sp-pill, #sp-start, #sp-ov-btn, #opts, #info, #cats, #ctrl-body, #n2n-log, .iface-sel, .net-sel, #q-display, #q-res, #q-card, #q-server, #cr-ver, .cr-name, #ov-text, #up-text, #upd-title, #upd-ver, #upd-notes, #toast, #tr-field, #tr-grid, #tr-costs, #tr-status, #tr-pill, #tr-pick-title, #tr-lic-text, #tr-ov-text, #tr-ov-btn, svg";
 function translateStatic() {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -869,6 +873,7 @@ async function call(name, ...args) {
     case "trainingNpcs": return fetch("../../ui/training_npcs.json").then(r => r.json()).catch(() => []);
     case "trainingLicense": return { text: "Server-Infinite 2v2 训练扩展\naerial 非商业使用许可 v1.0\n(mock)" };
     case "listControllers": return [{ name: "Controller (Xbox One For Windows)", xinput: true }, { name: "Wireless Controller", xinput: false }];
+    case "listInterfaces": return mock.state.interfaces.slice();
     default: return { ok: true };
   }
 }
@@ -941,7 +946,7 @@ function showPage(name) {
   $$(".nav button[data-page]").forEach(x => x.classList.toggle("active", x.dataset.page === name));
   $$(".page").forEach(p => p.classList.toggle("active", p.id === "page-" + name));
   if (name === "split") spWatchPads(); else spStopPads();
-  if (name === "online" || name === "split") cmgRefresh();
+  if (name === "online" || name === "split") { cmgRefresh(); refreshInterfaces(); }
   lvAuto(name === "live");
 }
 for (const b of $$(".nav button[data-page]")) b.onclick = () => showPage(b.dataset.page);
@@ -1878,10 +1883,71 @@ function renderCmg() {
   $("#cmg-port").disabled = !!c.error;
   $("#cmg-seat-undo").hidden = !c.seatUndo;
 }
-async function cmgRefresh() { if (!S || cmgBusy) return; const c = await call("cmgState"); if (c && !cmgBusy) { const was = !!(S.cmg && S.cmg.on); S.cmg = c; renderCmg(); if (was !== !!c.on || !document.activeElement?.closest("#sp-players")) renderSplit(); } }
+async function cmgRefresh() {
+  if (!S || cmgBusy) return;
+  const c = await call("cmgState");
+  if (!c || cmgBusy || JSON.stringify(c) === JSON.stringify(S.cmg)) return;
+  const was = !!(S.cmg && S.cmg.on);
+  S.cmg = c;
+  if (document.activeElement?.tagName !== "SELECT") renderCmg();
+  if (was !== !!c.on || (!document.activeElement?.closest("#sp-players") && document.activeElement?.tagName !== "SELECT")) renderSplit();
+}
 function cmgUseIface(name) { for (const side of ["client", "lm"]) { S.cfg[side].iface = name; S.cfg[side].ipRun = false; } }
+let ifacesReq = null;
+function fillInterfaceSelects() {
+  if (!S) return;
+  S.ifaces = [...new Set([...(S.interfaces || []), S.cfg.client.iface, S.cfg.lm.iface].filter(Boolean))];
+  for (const s of $$(".iface-sel")) {
+    const cur = getK(S, s.dataset.k);
+    s.innerHTML = [...new Set([...S.ifaces, S.n2n.iface, cur].filter(Boolean))].map(n => `<option>${esc(n)}</option>`).join("");
+    s.value = cur ?? "";
+  }
+  for (const s of $$(".net-sel")) {
+    const cur = getK(S, s.dataset.k);
+    s.innerHTML = [...new Set([...S.ifaces, cur].filter(Boolean))].map(n => `<option>${esc(n)}</option>`).join("");
+    s.value = cur ?? "";
+  }
+}
+function renderInterfaces() {
+  if (!S) return;
+  fillInterfaceSelects();
+  renderCmg();
+  renderSplitIface();
+}
+async function refreshInterfaces(manual = false) {
+  if (!S) return;
+  if (ifacesReq) {
+    if (!manual) return;
+    const ok = await ifacesReq;
+    if (!S) return;
+    if (ok) { renderInterfaces(); cmgRefresh(); toast("Network adapters refreshed"); }
+    else toast("Could not refresh network adapters", true);
+    return;
+  }
+  const req = (async () => {
+    const list = await call("listInterfaces");
+    if (!Array.isArray(list) || !S) return false;
+    const prev = S.interfaces || [];
+    const same = list.length === prev.length && list.every((x, i) => x === prev[i]);
+    S.interfaces = list;
+    if (!same && !manual && document.activeElement?.tagName !== "SELECT") renderInterfaces();
+    return true;
+  })();
+  ifacesReq = req;
+  try {
+    const ok = await req;
+    if (!manual || !S) return;
+    if (ok) { renderInterfaces(); cmgRefresh(); toast("Network adapters refreshed"); }
+    else toast("Could not refresh network adapters", true);
+  } finally {
+    if (ifacesReq === req) ifacesReq = null;
+  }
+}
+for (const b of $$(".iface-refresh")) b.onclick = () => refreshInterfaces(true);
+window.addEventListener("focus", () => { const p = curPage(); if (p === "online" || p === "split") { refreshInterfaces(); cmgRefresh(); } });
+
 async function cmgApplied() {   // the fields of the VPN / LAN tab show the same settings
-  for (const s of $$(".net-sel")) s.innerHTML = [...new Set([...S.ifaces, S.cfg.client.iface, S.cfg.lm.iface].filter(Boolean))].map(n => `<option>${esc(n)}</option>`).join("");
+  fillInterfaceSelects();
   bindForm();
   for (const sw of $$("[data-iprun]")) $(`[data-ipbox="${sw.dataset.iprun}"]`).classList.toggle("open", S.cfg[sw.dataset.iprun].ipRun);
   renderQuick(); renderOpts(); renderSplit();
@@ -2162,18 +2228,23 @@ function spInputState(inp) {   // [text, class]
   return [t("Choose a controller"), "bad"];
 }
 function spDupSerial(i) { const p = S.split.p, me = (p[i].serial || "").toLowerCase(); return !!me && p.slice(0, S.split.players).some((x, k) => k !== i && (x.serial || "").toLowerCase() === me); }
-function renderSplit() {
+function renderSplitIface() {
   const sp = S && S.split; if (!sp) return;
-  for (const b of $$("#sp-count button")) b.classList.toggle("on", +b.dataset.n === sp.players);
   const online = !!(S.cmg && S.cmg.on);
-  $("#sp-online").hidden = !online;
-  sp.p[0].serial = (S.cfg.serial || "").trim();   // player 1 is this PC's own cabinet
   const ifs = [...new Set([...(S.interfaces || []), sp.iface].filter(Boolean))];
   if (!sp.iface) sp.iface = ifs.find(n => /ethernet|wi-?fi|wlan|lan/i.test(n)) || ifs[0] || "";
   // online: the internet adapter of the Online page
   const ifc = online ? S.cfg.client.iface : sp.iface;
   $("#sp-iface").innerHTML = [...new Set([...ifs, ifc].filter(Boolean))].map(n => `<option${n === ifc ? " selected" : ""}>${esc(n)}</option>`).join("");
   $("#sp-iface").disabled = online; $("#sp-iface").title = online ? t("Online mode uses the internet adapter of the Online page") : "";
+}
+function renderSplit() {
+  const sp = S && S.split; if (!sp) return;
+  for (const b of $$("#sp-count button")) b.classList.toggle("on", +b.dataset.n === sp.players);
+  const online = !!(S.cmg && S.cmg.on);
+  $("#sp-online").hidden = !online;
+  sp.p[0].serial = (S.cfg.serial || "").trim();   // player 1 is this PC's own cabinet
+  renderSplitIface();
   $("#sp-res").innerHTML = SP_RES.map(i => `<option value="${i}"${i === sp.resolution ? " selected" : ""}>${RES[i].label}</option>`).join("");
   $("#sp-lm").checked = !!sp.startLM;
   $("#sp-free").checked = sp.freePlay !== false;
@@ -2649,13 +2720,13 @@ requestAnimationFrame(padLoop);
 (async function init() {
   S = await call("getState");
   setLang(S.app.lang || systemLang());
-  S.ifaces = [...new Set([...(S.interfaces || []), S.cfg.client.iface, S.cfg.lm.iface].filter(Boolean))];
-  for (const s of $$(".iface-sel")) s.innerHTML = [...new Set([...S.ifaces, S.n2n.iface].filter(Boolean))].map(n => `<option>${esc(n)}</option>`).join("");
-  for (const s of $$(".net-sel")) s.innerHTML = S.ifaces.map(n => `<option>${esc(n)}</option>`).join("");
+  fillInterfaceSelects();
   bindForm();
   for (const b of $$("#online-tabs button")) b.onclick = () => {
     $$("#online-tabs button").forEach(x => x.classList.toggle("on", x === b));
     $$(".otab").forEach(p => p.hidden = p.dataset.ot !== b.dataset.ot);
+    refreshInterfaces();
+    if (b.dataset.ot === "cmg") cmgRefresh();
   };
   for (const sw of $$("[data-iprun]")) {   // the fixed-IP box is only editable while its switch is on
     const box = $(`[data-ipbox="${sw.dataset.iprun}"]`), sync = () => box.classList.toggle("open", sw.checked);
